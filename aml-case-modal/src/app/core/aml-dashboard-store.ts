@@ -33,6 +33,12 @@ export interface AuditEvent {
   what: string;
   /** An agent's name, or "System". */
   who: string;
+  /**
+   * Why an agent did it. Every override, revoke and checkpoint edit carries
+   * one (stakeholder, 1 Dec 2026): the log is where a reviewer asks "on what
+   * grounds", and a change without its reason sends them to find the agent.
+   */
+  reason?: string;
 }
 
 /**
@@ -64,6 +70,66 @@ export interface EddCheckpoint {
   position: string;
   /** null when there is no next threshold, so nothing to cross. */
   actions: string | null;
+  /**
+   * A setting made for this player alone, in place of the global one above.
+   * The global values stay on the checkpoint, so resetting is forgetting
+   * this and nothing else.
+   */
+  override?: CheckpointOverride;
+}
+
+export interface CheckpointOverride {
+  /** Pounds. */
+  amount: number;
+  actions: string | null;
+  reason: string;
+  by: string;
+  at: string;
+}
+
+/** What crossing a checkpoint can do. The list is closed. */
+export const CHECKPOINT_ACTIONS: readonly (string | null)[] = [
+  null,
+  'Open an EDD case',
+  'Open an EDD case and request source of funds',
+  'Escalate to Compliance',
+  'Escalate to Compliance and suspend deposits',
+];
+
+const pounds = (text: string): number | null => {
+  const found = /£([0-9,]+(?:[.][0-9]+)?)/.exec(text);
+  return found ? Number(found[1].replace(/,/g, '')) : null;
+};
+export const gbp = (amount: number): string => '£' + amount.toLocaleString('en-GB');
+
+/** A checkpoint as it applies to this player: the override if there is one. */
+export interface CheckpointView {
+  checkpoint: EddCheckpoint;
+  threshold: string;
+  position: string;
+  actions: string | null;
+  /** The global threshold in pounds; null when the band has none. */
+  globalAmount: number | null;
+  /** What the player has reached, in pounds. */
+  reached: number | null;
+}
+
+export function viewCheckpoint(checkpoint: EddCheckpoint): CheckpointView {
+  const globalAmount = pounds(checkpoint.threshold);
+  const reached = pounds(checkpoint.position);
+  const over = checkpoint.override;
+  if (!over) {
+    return { checkpoint, threshold: checkpoint.threshold, position: checkpoint.position, actions: checkpoint.actions, globalAmount, reached };
+  }
+  const share = reached === null || over.amount <= 0 ? null : Math.min(100, Math.round((reached / over.amount) * 100));
+  return {
+    checkpoint,
+    threshold: `${gbp(over.amount)} ${checkpoint.measure.toLowerCase()}`,
+    position: reached === null ? checkpoint.position : `Player is at ${gbp(reached)}${share === null ? '' : ` (${share}%)`}`,
+    actions: over.actions,
+    globalAmount,
+    reached,
+  };
 }
 
 export interface ArchivedCase {
@@ -121,12 +187,12 @@ const SEED: Record<string, ScoreEntry> = {
 };
 
 const SEED_LOG: AuditEvent[] = [
-  { id: 'e9', at: '2026-11-22T09:12:00Z', what: 'AML case #AML-1042 created', who: 'System' },
-  { id: 'e8', at: '2026-11-22T09:12:00Z', what: 'Risk rating changed from Medium risk to High risk', who: 'System' },
-  { id: 'e7', at: '2026-11-22T09:11:00Z', what: 'Stacking deposits met: +20 points, total 200', who: 'System' },
-  { id: 'e6', at: '2026-11-18T14:22:00Z', what: 'Occupation associated with risk overridden to 50 points, until revoked: total 180', who: 'Amara Okafor' },
-  { id: 'e5', at: '2026-11-12T19:40:00Z', what: 'High single deposit: £2,000 met: +20 points, total 130', who: 'System' },
-  { id: 'e4', at: '2026-11-02T08:00:00Z', what: 'Roulette met: +10 points, total 110', who: 'System' },
+  { id: 'e9', at: '2026-11-22T09:11:00Z', what: 'Stacking deposits met: +20 points, total 175', who: 'System' },
+  { id: 'e8', at: '2026-11-18T14:22:00Z', what: 'AML case #AML-1042 created', who: 'System' },
+  { id: 'e7', at: '2026-11-18T14:22:00Z', what: 'Risk rating changed from Medium risk to High risk', who: 'System' },
+  { id: 'e6', at: '2026-11-18T14:22:00Z', what: 'Occupation associated with risk overridden to 50 points, until revoked: total 155', who: 'Amara Okafor', reason: 'Customer confirmed on a call that they are paid in cash at a casino.' },
+  { id: 'e5', at: '2026-11-12T19:40:00Z', what: 'High single deposit: £2,000 met: +20 points, total 105', who: 'System' },
+  { id: 'e4', at: '2026-11-02T08:00:00Z', what: 'Roulette met: +10 points, total 85', who: 'System' },
   { id: 'e3', at: '2026-08-14T11:05:00Z', what: 'AML case #AML-0877 resolved', who: 'Daniel Reyes' },
   { id: 'e2', at: '2026-08-11T16:30:00Z', what: 'AML case #AML-0877 action recorded: Open source searches', who: 'Daniel Reyes' },
   { id: 'e1', at: '2026-08-09T10:02:00Z', what: 'AML case #AML-0877 created', who: 'System' },
@@ -160,7 +226,7 @@ export interface DashboardSnapshot {
   ratingSince?: string;
 }
 
-/** The player the dashboard opens on: 200 points, High risk, one override. */
+/** The player the dashboard opens on: 175 points, High risk, one override. */
 export const HIGH_RISK: DashboardSnapshot = {
   entries: SEED,
   log: SEED_LOG,
@@ -249,6 +315,8 @@ export class AmlDashboardStore {
 
   /** The parameter whose override dialog is up, if any. */
   readonly overrideTarget = signal<string | null>(null);
+  /** The checkpoint whose edit dialog is up, if any. */
+  readonly checkpointTarget = signal<EddCheckpoint['id'] | null>(null);
 
   readonly bands = RISK_BANDS;
 
@@ -321,6 +389,46 @@ export class AmlDashboardStore {
   });
 
   readonly checkpoints = signal<readonly EddCheckpoint[]>(HIGH_RISK.checkpoints);
+  readonly checkpointViews = computed(() => this.checkpoints().map(viewCheckpoint));
+  readonly targetCheckpoint = computed<CheckpointView | null>(
+    () => this.checkpointViews().find((view) => view.checkpoint.id === this.checkpointTarget()) ?? null,
+  );
+
+  /** Sets this player's own threshold and action for one checkpoint. */
+  setCheckpointOverride(id: EddCheckpoint['id'], change: Pick<CheckpointOverride, 'amount' | 'actions' | 'reason'>): void {
+    const at = new Date().toISOString();
+    let measure = '';
+    this.checkpoints.update((list) =>
+      list.map((checkpoint) => {
+        if (checkpoint.id !== id) return checkpoint;
+        measure = checkpoint.measure;
+        return { ...checkpoint, override: { ...change, by: AGENT, at } };
+      }),
+    );
+    this.record(
+      `${measure} checkpoint overridden for this player: ${gbp(change.amount)}, ${change.actions ?? 'no action on crossing'}`,
+      AGENT,
+      change.reason,
+    );
+    this.checkpointTarget.set(null);
+    this.announce(`Checkpoint saved. ${measure} is now ${gbp(change.amount)} for this player.`, 'checkpoint-' + id);
+  }
+
+  /** Hands a checkpoint back to the global setting. */
+  resetCheckpoint(id: EddCheckpoint['id'], reason: string): void {
+    let measure = '';
+    this.checkpoints.update((list) =>
+      list.map((checkpoint) => {
+        if (checkpoint.id !== id) return checkpoint;
+        measure = checkpoint.measure;
+        const { override: _gone, ...rest } = checkpoint;
+        return rest;
+      }),
+    );
+    this.record(`${measure} checkpoint reset to the global setting`, AGENT, reason);
+    this.checkpointTarget.set(null);
+    this.announce(`Checkpoint reset. ${measure} is back on the global setting.`, 'checkpoint-' + id);
+  }
   readonly archive = signal<readonly ArchivedCase[]>(HIGH_RISK.archive);
 
   /**
@@ -340,6 +448,7 @@ export class AmlDashboardStore {
     this.tab.set('overview');
     this.logShown.set(AmlDashboardStore.PAGE);
     this.overrideTarget.set(null);
+    this.checkpointTarget.set(null);
     this.creatingCase.set(false);
     this.createdCase.set(null);
     this.notice.set(null);
@@ -391,40 +500,28 @@ export class AmlDashboardStore {
     }));
     this._updatedAt.set(at);
     const span = change.days === null ? 'until revoked' : `for ${change.days} ${change.days === 1 ? 'day' : 'days'}`;
-    this.record(`${parameter.label} overridden to ${change.points} points, ${span}: total ${this.total()}`, AGENT);
+    this.record(`${parameter.label} overridden to ${change.points} points, ${span}: total ${this.total()}`, AGENT, change.reason);
     const consequence = this.recordBandChange(before);
     this.overrideTarget.set(null);
     this.announce(`Override saved. ${parameter.label} now scores ${change.points} points.${consequence}`, id);
   }
 
-  /** Hands the parameter back to the system's own result. */
-  revokeOverride(id: string): void {
+  /**
+   * Hands the parameter back to the system's own result. The reason is asked
+   * for in the dialog before this runs (1 Dec 2026), so there is no Undo on
+   * the notice any more: the step that used to be missing is now in front.
+   */
+  revokeOverride(id: string, reason: string): void {
     const parameter = SCORE_PARAMETERS.find((candidate) => candidate.id === id);
     if (!parameter) return;
     const before = this.band();
-    const removed = this.entries()[id]?.override;
     this.entries.update((state) => ({ ...state, [id]: { met: state[id]?.met ?? false } }));
     this._updatedAt.set(new Date().toISOString());
-    this.record(`${parameter.label} override revoked: total ${this.total()}`, AGENT);
-    this.recordBandChange(before);
-    this.overrideTarget.set(null);
-
-    const now = effectivePoints(parameter, this.entries()[id], new Date());
-    this.announce(
-      `Override revoked. ${parameter.label} now scores ${now} points.`,
-      id,
-      removed ? () => this.restoreOverride(id, parameter.label, removed) : undefined,
-    );
-  }
-
-  /** Puts a revoked override back exactly as it was: same reason, author, date. */
-  private restoreOverride(id: string, label: string, override: ScoreOverride): void {
-    const before = this.band();
-    this.entries.update((state) => ({ ...state, [id]: { met: state[id]?.met ?? false, override } }));
-    this._updatedAt.set(new Date().toISOString());
-    this.record(`${label} override restored: total ${this.total()}`, AGENT);
+    this.record(`${parameter.label} override revoked: total ${this.total()}`, AGENT, reason);
     const consequence = this.recordBandChange(before);
-    this.announce(`Override restored. ${label} scores ${override.points} points again.${consequence}`, id);
+    this.overrideTarget.set(null);
+    const now = effectivePoints(parameter, this.entries()[id], new Date());
+    this.announce(`Override revoked. ${parameter.label} now scores ${now} points.${consequence}`, id);
   }
 
   private noticeSeq = 0;
@@ -480,8 +577,8 @@ export class AmlDashboardStore {
     return ` An ${severity} case was created.`;
   }
 
-  private record(what: string, who: string): void {
-    const event: AuditEvent = { id: `e${this.seq++}`, at: new Date().toISOString(), what, who };
+  private record(what: string, who: string, reason?: string): void {
+    const event: AuditEvent = { id: `e${this.seq++}`, at: new Date().toISOString(), what, who, ...(reason ? { reason } : {}) };
     this._log.update((log) => [event, ...log]);
   }
 }

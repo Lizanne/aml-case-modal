@@ -21,6 +21,7 @@ import { AmlDashboardComponent } from './components/aml-dashboard.component';
 import { CreateCaseDialogComponent } from './components/create-case-dialog.component';
 import { DashboardToastComponent } from './components/dashboard-toast.component';
 import { ScoreOverrideDialogComponent } from './components/score-override-dialog.component';
+import { CheckpointDialogComponent } from './components/checkpoint-dialog.component';
 import { AmlDashboardStore } from './core/aml-dashboard-store';
 import { AttachmentPreviewComponent } from './components/attachment-preview.component';
 import { BackOfficeWidgetsComponent } from './components/back-office-widgets.component';
@@ -50,6 +51,7 @@ import { DevStateSwitcherComponent } from './dev/dev-state-switcher.component';
     AmlCaseModalComponent,
     AmlDashboardComponent,
     ScoreOverrideDialogComponent,
+    CheckpointDialogComponent,
     CreateCaseDialogComponent,
     DashboardToastComponent,
     AttachmentPreviewComponent,
@@ -259,6 +261,9 @@ import { DevStateSwitcherComponent } from './dev/dev-state-switcher.component';
          painted under the player bar. -->
     @if (dashboard.overrideTarget()) {
       <score-override-dialog />
+    }
+    @if (dashboard.checkpointTarget()) {
+      <checkpoint-dialog />
     }
     @if (dashboard.creatingCase()) {
       <create-case-dialog />

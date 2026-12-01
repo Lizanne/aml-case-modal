@@ -88,7 +88,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         widget above already carries the case and its Open button, and two of
         those 150px apart was one too many.
       -->
-      <div class="hero card">
+      <div class="hero card" [attr.data-band]="store.band().id">
         <div class="risk">
           <div class="risk__head">
             <h3 class="eyebrow">Current AML risk</h3>
@@ -198,81 +198,83 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
           </div>
         </div>
 
+        <!--
+          Every section and what it adds, all six, always (stakeholder, 1 Dec
+          2026). The five biggest fields with a "Show all" was the right
+          answer to "what is driving this" and the wrong one to "show me
+          everything": an agent had to open something or scroll to see the
+          rest. Six sections fit without either, and each opens its own
+          fields - all of them, scoring or not - over the card.
+        -->
         <div class="why">
           <h3 class="eyebrow" id="ad-why">What is adding points</h3>
-          @if (drivers().length) {
-            <ol class="drivers" aria-labelledby="ad-why">
-              @for (row of drivers().slice(0, DRIVERS_SHOWN); track row.parameter.id) {
-                <li>
-                  <button
-                    class="text-btn"
-                    type="button"
-                    [attr.aria-label]="row.parameter.label + ': go to this field in the score-card'"
-                    (click)="jump(row)"
-                  >{{ row.parameter.label }}</button>
-                  @if (row.override) {
-                    <ui-pill size="sm" tone="info">Overridden</ui-pill>
-                  }
-                  <span class="drivers__pts">{{ row.points }}</span>
-                </li>
-              }
-            </ol>
-            @if (drivers().length > DRIVERS_SHOWN) {
-              <!-- A button, not a sentence (26 Nov 2026). "and 1 more in the
-                   score-card below" sent the agent down the page to find one
-                   row; this lists every field where they already are. The
-                   card keeps its height - the list opens over it. -->
-              <p class="why__more">
+          <ul class="secs" aria-labelledby="ad-why">
+            @for (section of store.sections(); track section.category) {
+              <li>
                 <button
-                  class="text-btn"
+                  class="secs__btn"
                   type="button"
-                  #driversTrigger="matMenuTrigger"
-                  [matMenuTriggerFor]="driversMenu"
-                  (menuOpened)="focusDrivers()"
-                  (keydown.escape)="driversTrigger.closeMenu()"
-                >Show all {{ drivers().length }}</button>
-              </p>
-              <mat-menu #driversMenu="matMenu" class="pop pop--drivers">
-                <ng-template matMenuContent>
-                  <!-- stopPropagation: a mat-menu closes on any click inside
-                       it, and this is a list to read. -->
-                  <!-- Tab is kept from the menu: Material closes a menu on
-                       Tab, which would make every field after the first
-                       unreachable by keyboard. -->
-                  <div
-                    class="pop__body"
-                    (click)="$event.stopPropagation()"
-                    (keydown.escape)="driversTrigger.closeMenu()"
-                    (keydown.tab)="$event.stopPropagation()"
-                    (keydown.shift.tab)="$event.stopPropagation()"
-                  >
-                    <p class="pop__head" id="ad-why-all">
-                      What is adding points
-                      <span>{{ store.total() }} points</span>
-                    </p>
-                    <ol class="drivers drivers--all" aria-labelledby="ad-why-all" tabindex="0">
-                      @for (row of drivers(); track row.parameter.id) {
-                        <li>
-                          <button
-                            class="text-btn"
-                            type="button"
-                            [attr.aria-label]="row.parameter.label + ': go to this field in the score-card'"
-                            (click)="driversTrigger.closeMenu(); jumpSoon(row)"
-                          >{{ row.parameter.label }}</button>
-                          @if (row.override) {
-                            <ui-pill size="sm" tone="info">Overridden</ui-pill>
-                          }
-                          <span class="drivers__pts">{{ row.points }}</span>
-                        </li>
-                      }
-                    </ol>
-                  </div>
-                </ng-template>
-              </mat-menu>
+                  [class.is-zero]="section.points === 0"
+                  #trigger="matMenuTrigger"
+                  [matMenuTriggerFor]="sectionMenu"
+                  [matMenuTriggerData]="{ section: section, trigger: trigger }"
+                  (menuOpened)="focusSection()"
+                  (keydown.escape)="trigger.closeMenu()"
+                  [attr.aria-label]="section.category + ', ' + section.points + ' points. Show the fields in this section'"
+                >
+                  <span class="secs__name">{{ section.category }}</span>
+                  <!-- This section's share of the total, in the rating's own
+                       colour: which section is carrying the score is read
+                       before any number is. -->
+                  <span class="secs__bar" aria-hidden="true">
+                    <span [style.transform]="'scaleX(' + share(section.points) + ')'"></span>
+                  </span>
+                  <span class="secs__pts">{{ section.points }}</span>
+                </button>
+              </li>
             }
-          } @else {
-            <p class="why__none">Nothing is adding points.</p>
-          }
+          </ul>
+          <mat-menu #sectionMenu="matMenu" class="pop pop--drivers">
+            <ng-template matMenuContent let-section="section" let-trigger="trigger">
+              <!-- stopPropagation: a mat-menu closes on any click inside it,
+                   and this is a list to read. Tab is kept from the menu too:
+                   Material closes a menu on Tab, which would make every field
+                   after the first unreachable by keyboard. -->
+              <div
+                class="pop__body"
+                (click)="$event.stopPropagation()"
+                (keydown.escape)="trigger.closeMenu()"
+                (keydown.tab)="$event.stopPropagation()"
+                (keydown.shift.tab)="$event.stopPropagation()"
+              >
+                <p class="pop__head" id="ad-sec-all">
+                  {{ section.category }}
+                  <span>{{ section.points }} points</span>
+                </p>
+                <ol class="drivers drivers--all" aria-labelledby="ad-sec-all" tabindex="0">
+                  @for (row of section.rows; track row.parameter.id) {
+                    <li [class.is-zero]="row.points === 0">
+                      <button
+                        class="text-btn"
+                        type="button"
+                        [attr.aria-label]="row.parameter.label + ': go to this field in the score-card'"
+                        (click)="trigger.closeMenu(); jumpSoon(row)"
+                      >{{ row.parameter.label }}</button>
+                      @if (row.override) {
+                        <ui-pill size="sm" tone="info">Override</ui-pill>
+                      }
+                      <span class="drivers__pts">
+                        {{ row.points }}
+                        @if (row.points === 0) {
+                          <span class="pts__of">of {{ row.parameter.points }}</span>
+                        }
+                      </span>
+                    </li>
+                  }
+                </ol>
+              </div>
+            </ng-template>
+          </mat-menu>
         </div>
       </div>
 
@@ -293,11 +295,11 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                 <div class="card__scroll">
                   <table class="tbl tbl--edd">
                     <colgroup>
+                      <col style="width: 24%" />
                       <col style="width: 23%" />
-                      <col style="width: 27%" />
-                      <col style="width: 21%" />
+                      <col style="width: 19%" />
                       <col />
-                      <col style="width: 64px" />
+                      <col style="width: 132px" />
                     </colgroup>
                     <thead>
                       <tr>
@@ -305,35 +307,47 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                         <th scope="col">Next threshold</th>
                         <th scope="col">Player position</th>
                         <th scope="col">Actions on crossing</th>
-                        <th scope="col"><span class="sr-only">Edit</span></th>
+                        <th scope="col" class="act">Source</th>
                       </tr>
                     </thead>
                     <tbody>
-                      @for (checkpoint of store.checkpoints(); track checkpoint.id) {
-                        <tr>
+                      @for (view of store.checkpointViews(); track view.checkpoint.id) {
+                        <tr [id]="'score-checkpoint-' + view.checkpoint.id" [class.is-overridden]="view.checkpoint.override">
                           <th scope="row">
-                            {{ checkpoint.measure }}
-                            <span class="sub">{{ checkpoint.label }}</span>
+                            {{ view.checkpoint.measure }}
+                            <span class="sub">{{ view.checkpoint.label }}</span>
+                            <!-- The same line, in the same place, as an
+                                 overridden field in the score-card below:
+                                 one way of saying "an agent set this". -->
+                            @if (view.checkpoint.override; as over) {
+                              <span class="param__override">
+                                Overridden for this player by {{ over.by }} on {{ over.at | stamp: 'date' }}.
+                                Global setting: {{ view.checkpoint.threshold }}. {{ over.reason }}
+                              </span>
+                            }
                           </th>
-                          <td>{{ checkpoint.threshold }}</td>
-                          <td class="figures">{{ checkpoint.position }}</td>
+                          <td>{{ view.threshold }}</td>
+                          <td class="figures">{{ view.position }}</td>
                           <td>
-                            @if (checkpoint.actions) {
-                              {{ checkpoint.actions }}
+                            @if (view.actions) {
+                              {{ view.actions }}
                             } @else {
                               <span class="quiet">None</span>
                             }
                           </td>
                           <td class="act">
-                            <button
-                              class="icon-btn is-stub"
-                              type="button"
-                              [attr.aria-label]="'Edit the ' + checkpoint.measure.toLowerCase() + ' checkpoint'"
-                              aria-disabled="true"
-                              matTooltip="Editing a checkpoint is not in this prototype"
-                            >
-                              <mat-icon fontSet="material-icons-outlined" aria-hidden="true">edit</mat-icon>
-                            </button>
+                            <span class="src">
+                              <ui-pill size="sm" [tone]="view.checkpoint.override ? 'info' : 'neutral'">{{ view.checkpoint.override ? 'Override' : 'Global' }}</ui-pill>
+                              <button
+                                class="icon-btn"
+                                type="button"
+                                [attr.aria-label]="(view.checkpoint.override ? 'Edit override: ' : 'Edit: ') + view.checkpoint.measure + ' checkpoint'"
+                                [matTooltip]="view.checkpoint.override ? 'Edit override' : 'Override for this player'"
+                                (click)="store.checkpointTarget.set(view.checkpoint.id)"
+                              >
+                                <mat-icon fontSet="material-icons-outlined" aria-hidden="true">edit</mat-icon>
+                              </button>
+                            </span>
                           </td>
                         </tr>
                       }
@@ -357,9 +371,9 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                       <tr>
                         <th scope="col">Risk parameter</th>
                         <th scope="col">Exit criteria</th>
-                        <th scope="col">Result</th>
+                        <th scope="col">Risk</th>
                         <th scope="col" class="num">Points</th>
-                        <th scope="col" class="act">Override</th>
+                        <th scope="col" class="act">Source</th>
                       </tr>
                     </thead>
                     @for (section of store.sections(); track section.category) {
@@ -407,14 +421,12 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                               }
                             </th>
                             <td class="exit">{{ row.parameter.exitDays ? row.parameter.exitDays + ' days' : 'None' }}</td>
-                            <td>
-                              @if (row.override) {
-                                <ui-pill size="sm" tone="info">Overridden</ui-pill>
-                              } @else if (row.met) {
-                                <ui-pill size="sm" tone="danger" rim>Met</ui-pill>
-                              } @else {
-                                <span class="quiet">Not met</span>
-                              }
+                            <!-- Two words, always one of them (1 Dec 2026):
+                                 a field that is adding points is High risk, one
+                                 that is not is Low risk, whoever decided it. Who
+                                 decided it is the Source column's job. -->
+                            <td class="risk-cell">
+                              <ui-pill size="sm" [tone]="row.points > 0 ? 'danger' : 'success'">{{ row.points > 0 ? 'High risk' : 'Low risk' }}</ui-pill>
                             </td>
                             <!-- A zero says what it is a zero OF: the field's
                                  worth is on the row, not behind a tooltip. -->
@@ -424,15 +436,23 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                                 <span class="pts__of">of {{ row.parameter.points }}</span>
                               }
                             </td>
+                            <!-- Auto or Override, and the pencil beside it on
+                                 every row. "Override" as a word waiting for a
+                                 hover hid both facts: who set the row, and
+                                 that it can be changed. -->
                             <td class="act">
-                              <button
-                                class="text-btn reveal"
-                                type="button"
-                                [attr.aria-label]="(row.override ? 'Edit override: ' : 'Override: ') + row.parameter.label"
-                                (click)="store.overrideTarget.set(row.parameter.id)"
-                              >
-                                {{ row.override ? 'Edit override' : 'Override' }}
-                              </button>
+                              <span class="src">
+                                <ui-pill size="sm" [tone]="row.override ? 'info' : 'neutral'">{{ row.override ? 'Override' : 'Auto' }}</ui-pill>
+                                <button
+                                  class="icon-btn"
+                                  type="button"
+                                  [attr.aria-label]="(row.override ? 'Edit override: ' : 'Override: ') + row.parameter.label"
+                                  [matTooltip]="row.override ? 'Edit override' : 'Override'"
+                                  (click)="store.overrideTarget.set(row.parameter.id)"
+                                >
+                                  <mat-icon fontSet="material-icons-outlined" aria-hidden="true">edit</mat-icon>
+                                </button>
+                              </span>
                             </td>
                           </tr>
                         }
@@ -463,6 +483,9 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                     @for (event of store.latest(); track event.id) {
                       <li class="events__item">
                         <span class="events__what">{{ event.what }}</span>
+                        @if (event.reason) {
+                          <span class="events__why">Reason: {{ event.reason }}</span>
+                        }
                         <span class="events__meta">{{ event.who }} · {{ event.at | stamp }}</span>
                       </li>
                     }
@@ -579,7 +602,12 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                   @for (event of store.visibleLog(); track event.id) {
                     <tr>
                       <td class="when">{{ event.at | stamp }}</td>
-                      <td>{{ event.what }}</td>
+                      <td>
+                        {{ event.what }}
+                        @if (event.reason) {
+                          <span class="sub audit__why">Reason: {{ event.reason }}</span>
+                        }
+                      </td>
                       <td>{{ event.who }}</td>
                     </tr>
                   }
@@ -760,8 +788,8 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         /* Half and half until the summary reaches 520px, then the rating
            side takes whatever more there is. */
         grid-template-columns: minmax(0, 1fr) minmax(0, min(50%, 520px));
-        gap: var(--lds-core-spacing-8, 32px);
-        padding: var(--lds-core-spacing-5, 20px);
+        gap: var(--lds-core-spacing-6, 24px);
+        padding: var(--lds-core-spacing-2, 8px);
       }
       .risk,
       .why {
@@ -769,13 +797,131 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         flex-direction: column;
         min-width: 0;
       }
+      /**
+       * The rating's own colour, as a ground (stakeholder, 1 Dec 2026: "too
+       * grey and dull"). The half that says how high the risk is sits on the
+       * tint the rating's pill wears, so the card says High or Low before a
+       * word of it is read. No new colours: every value here is one the
+       * pills and their rims already use.
+       *
+       * Inner radius = the card's 12 less the 8 of padding around it.
+       */
+      .risk {
+        padding: var(--lds-core-spacing-3, 12px);
+        border-radius: 4px;
+        background: var(--tint);
+      }
+      /* On its own tint a pill has no edge: the ground IS its fill. So here
+         it sits on the panel's white, inside the rim its tone already has. */
+      .risk .risk__band:not([data-tone='danger-solid']) {
+        border-color: var(--rim);
+        background: var(--panel);
+      }
+      .hero[data-band='low'] {
+        --rim: var(--border-success-subdued);
+        --tint: var(--success-bg-subtle);
+        --ink: var(--success);
+        --strong: var(--foreground-success);
+      }
+      .hero[data-band='medium'] {
+        --rim: var(--border-warning-subdued);
+        --tint: var(--warn-bg);
+        --ink: var(--warn);
+        --strong: var(--warn);
+      }
+      .hero[data-band='high'] {
+        --rim: var(--border-negative-subdued);
+        --tint: var(--danger-bg);
+        --ink: var(--danger-deep);
+        --strong: var(--danger);
+      }
+      .hero[data-band='critical'] {
+        --tint: var(--danger-bg-strong);
+        --ink: var(--danger-deep);
+        --strong: var(--danger);
+      }
       .why {
-        padding-left: var(--lds-core-spacing-8, 32px);
-        border-left: 1px solid var(--line);
+        padding: var(--lds-core-spacing-3, 12px) var(--lds-core-spacing-3, 12px) var(--lds-core-spacing-3, 12px) 0;
+      }
+      /* ---- the six sections ------------------------------------------- */
+      .secs {
+        margin: var(--lds-core-spacing-2, 8px) 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .secs li + li {
+        border-top: 1px solid var(--line);
+      }
+      .secs__btn {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(48px, 120px) 40px;
+        align-items: center;
+        gap: var(--lds-core-spacing-3, 12px);
+        width: 100%;
+        min-height: var(--driver-row);
+        padding: 0;
+        border: 0;
+        border-radius: 2px;
+        background: none;
+        font: inherit;
+        text-align: left;
+        color: var(--foreground-primary);
+        cursor: pointer;
+      }
+      .secs__name {
+        color: var(--link);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .secs__bar {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--line);
+        overflow: hidden;
+      }
+      .secs__bar span {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--strong);
+        transform-origin: left center;
+        transition: transform 240ms cubic-bezier(0.77, 0, 0.175, 1);
+      }
+      .secs__pts {
+        text-align: right;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      /* A section adding nothing is still listed - that it is zero is the
+         information - but it does not compete with the ones that score. */
+      .secs__btn.is-zero .secs__pts {
+        font-weight: 400;
+        color: var(--foreground-secondary);
+      }
+      .secs__btn:active .secs__name {
+        color: var(--link-hover);
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .secs__btn:hover .secs__name {
+          color: var(--link-hover);
+          text-decoration: underline;
+          text-underline-offset: 2px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .secs__bar span {
+          transition: none;
+        }
+      }
+      .drivers li.is-zero .drivers__pts {
+        font-weight: 400;
+        color: var(--foreground-secondary);
+      }
+      .drivers__pts .pts__of {
+        font-weight: 400;
       }
       .drivers {
-        /* Five rows and the four hairlines between them, used or not. */
-        min-height: calc(var(--driver-row) * 5 + 4px);
         margin: var(--lds-core-spacing-2, 8px) 0 0;
         padding: 0;
         list-style: none;
@@ -805,27 +951,6 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         margin-left: auto;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
-      }
-      .why__none {
-        min-height: calc(var(--driver-row) * 5 + 4px);
-        margin: var(--lds-core-spacing-2, 8px) 0 0;
-        padding-top: 6px;
-        box-sizing: border-box;
-        color: var(--foreground-secondary);
-      }
-      /* Its line is kept whether or not there is anything to count. */
-      .why::after {
-        content: '';
-        display: block;
-        height: 22px;
-      }
-      .why:has(.why__more)::after {
-        display: none;
-      }
-      .why__more {
-        margin: 6px 0 0;
-        font-size: 12px;
-        line-height: 16px;
       }
       /* ---- every field adding points, opened over the card ---------------- */
       .pop__body {
@@ -892,6 +1017,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         margin-right: var(--lds-core-spacing-1, 4px);
       }
       .risk__score {
+        color: var(--ink);
         font-size: 32px;
         line-height: 40px;
         font-weight: 600;
@@ -951,42 +1077,40 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         grid-template-columns: repeat(4, 1fr);
         gap: 4px;
       }
+      /**
+       * Every band in its own colour, all the time (1 Dec 2026). The bar
+       * used to be grey except for the band the player was in; now it is the
+       * scale itself - green, amber, red - at rest in the rims' pale steps,
+       * and the player's band is filled in the strong one as far as the score
+       * has got. Still one fill and one marker: the colour says where the
+       * bands are, the fill says where the player is.
+       */
       .scale__seg {
         position: relative;
         height: 8px;
         border-radius: 4px;
-        background: var(--line);
         overflow: hidden;
       }
-      /* The part of the current band still ahead: the band's own tint, so the
-         whole segment reads as the one the player is in. */
-      /* Low keeps the track's grey for the part still ahead. The success
-         tint is too pale to be seen on white, and the outline that used to
-         rescue it made this one band a different shape from the other three. */
-      .scale__seg.is-current[data-band='low'] {
-        background: var(--line);
+      .scale__seg[data-band='low'] {
+        background: var(--border-success-subdued);
       }
-      .scale__seg.is-current[data-band='medium'] {
-        background: var(--warn-bg);
+      .scale__seg[data-band='medium'] {
+        background: var(--border-warning-subdued);
       }
-      .scale__seg.is-current[data-band='high'],
-      .scale__seg.is-current[data-band='critical'] {
-        background: var(--danger-bg-strong);
+      .scale__seg[data-band='high'],
+      .scale__seg[data-band='critical'] {
+        background: var(--border-negative-subdued);
       }
       .scale__fill {
         position: absolute;
         inset: 0;
         border-radius: inherit;
-        /* Only the current band's fill is drawn. A passed band used to be
-           a darker grey than one not yet reached, which said again what the
-           marker already says and read as two greys that did not match. Now
-           every band the player is not in is the track's one grey. */
         background: transparent;
         transform-origin: left center;
         transition: transform 240ms cubic-bezier(0.77, 0, 0.175, 1);
       }
       .scale__seg.is-current[data-band='low'] .scale__fill {
-        background: var(--success);
+        background: var(--foreground-success);
       }
       .scale__seg.is-current[data-band='medium'] .scale__fill {
         background: var(--warn);
@@ -1038,7 +1162,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         opacity: 0;
       }
       .scale__track[data-band='low'] .scale__marker {
-        background: var(--success);
+        background: var(--foreground-success);
       }
       .scale__track[data-band='medium'] .scale__marker {
         background: var(--warn);
@@ -1185,6 +1309,22 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         text-align: right;
         white-space: nowrap;
       }
+      /* Who set the row, and the way to change it: a chip and a pencil, the
+         same pair on a checkpoint and on a score-card field. */
+      .src {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--lds-core-spacing-1, 4px);
+        vertical-align: top;
+      }
+      .events__why,
+      .audit__why {
+        color: var(--foreground-secondary);
+      }
+      .events__why {
+        font-size: 12px;
+        line-height: 16px;
+      }
       .nowrap {
         white-space: nowrap;
       }
@@ -1195,6 +1335,9 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         line-height: 16px;
         font-weight: 400;
         color: var(--foreground-secondary);
+      }
+      .tbl--edd .param__override {
+        font-weight: 400;
       }
       .tbl--edd tbody th {
         font-weight: 600;
@@ -1779,23 +1922,17 @@ export class AmlDashboardComponent {
    */
   readonly hasActiveCase = computed(() => this.ws.isPresent('aml') && !this.cases.isResolved());
 
-  /** The card is a summary: past five, the score-card below is the list. */
-  readonly DRIVERS_SHOWN = 5;
-
-  /** Every field adding points right now, biggest first. */
-  /** How many fields the total is made of, for the table's last row. */
+  /** How many fields are adding points, for the score-card's foot. */
   readonly scoring = computed(() => {
     const rows = this.store.sections().flatMap((section) => section.rows);
     return { met: rows.filter((row) => row.points > 0).length, all: rows.length };
   });
 
-  readonly drivers = computed<ScoreRow[]>(() =>
-    this.store
-      .sections()
-      .flatMap((section) => section.rows)
-      .filter((row) => row.points > 0)
-      .sort((a, b) => b.points - a.points),
-  );
+  /** A section's share of the total, for its bar. 0 when nothing scores. */
+  share(points: number): number {
+    const total = this.store.total();
+    return total > 0 ? Math.min(1, points / total) : 0;
+  }
 
   readonly tabIndex = computed(() => TABS.indexOf(this.store.tab()));
 
@@ -1873,7 +2010,7 @@ export class AmlDashboardComponent {
    * The panel holds links, not menu items, so Material puts focus nowhere
    * useful when it opens. The first field takes it.
    */
-  focusDrivers(): void {
+  focusSection(): void {
     setTimeout(() =>
       document.querySelector<HTMLElement>('.pop--drivers .drivers--all .text-btn')?.focus({ preventScroll: true }),
     );
@@ -1902,7 +2039,7 @@ export class AmlDashboardComponent {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     target.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
     this.wash(target);
-    target.querySelector<HTMLElement>('button.text-btn')?.focus({ preventScroll: true });
+    target.querySelector<HTMLElement>('.src .icon-btn')?.focus({ preventScroll: true });
   }
 
   /** "just now", "5 minutes ago", "4 days ago" - the largest whole unit. */

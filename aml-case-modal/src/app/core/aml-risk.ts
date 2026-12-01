@@ -63,7 +63,7 @@ export const SCORE_PARAMETERS: readonly ScoreParameter[] = [
   p('occupation', 'Profile', 'Occupation associated with risk', 50, null, 'Check confluence doc to see list of occupations associated with risk.'),
   p('age-under-25', 'Profile', 'Player age under 25', 25, null, 'Checked daily.'),
   p('age-75-plus', 'Profile', 'Player age 75+', 25, null, 'Checked daily.'),
-  p('par-link', 'Payments', 'PAR link', 50, null, 'Fixed number of points for at least one link.'),
+  p('par-link', 'Payments', 'PAR link', 25, null, 'Fixed number of points for at least one link.'),
   p('ip-black-list', 'Jurisdiction', 'IP address from a black list country', 50, 90, 'Check confluence doc to see list of black list risk countries.'),
   p('ip-grey-list', 'Jurisdiction', 'IP address from a grey list country', 25, 30, 'Check confluence doc to see list of grey list risk countries.'),
   p('high-deposit', 'Affordability', 'High single deposit: £2,000', 20, 30, 'Checked daily.'),
@@ -93,10 +93,13 @@ export interface RiskBand {
 }
 
 export const RISK_BANDS: readonly RiskBand[] = [
-  { id: 'low', label: 'Low risk', start: 0, end: 74 },
-  { id: 'medium', label: 'Medium risk', start: 75, end: 124 },
-  { id: 'high', label: 'High risk', start: 125, end: 449 },
-  { id: 'critical', label: 'Critical', start: 450, end: null },
+  // The compliance sheet's bands (1 Dec 2026): 1-49, 50-99, 100-199, 200+.
+  // Low starts at 0 here, not 1: a player with nothing scoring is still in a
+  // band, and it is this one.
+  { id: 'low', label: 'Low risk', start: 0, end: 49 },
+  { id: 'medium', label: 'Medium risk', start: 50, end: 99 },
+  { id: 'high', label: 'High risk', start: 100, end: 199 },
+  { id: 'critical', label: 'Critical', start: 200, end: null },
 ];
 
 export function bandFor(total: number): RiskBand {

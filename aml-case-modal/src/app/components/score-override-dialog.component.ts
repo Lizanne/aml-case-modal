@@ -19,6 +19,8 @@ const BAND_TONE: Record<RiskBandId, PillTone> = {
 
 type Span = 'days' | 'revoked';
 
+const END = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
 /**
  * APP-17691 5.3.4: any score-card field can be overridden by an agent.
  *
@@ -46,7 +48,7 @@ type Span = 'days' | 'revoked';
         behind any focused radio, so the dialog opened with a mark on the
         answer it had not picked.
       -->
-      <dialog-shell [heading]="row.override ? 'Edit override' : 'Override score'" (dismiss)="close()">
+      <dialog-shell [heading]="revoking() ? 'Revoke override' : row.override ? 'Edit override' : 'Override score'" (dismiss)="close()">
         <!--
           Three things, in the order they are needed: which field, what the
           system made of it, and what saving will change. The change is the
@@ -54,6 +56,7 @@ type Span = 'days' | 'revoked';
           answers below it do - and it is drawn as before and after, the way
           the Adjust severity dialog draws its own.
         -->
+@if (!revoking()) {
         <div class="what">
           <p class="what__name">{{ row.parameter.label }}</p>
           <p class="what__system">
@@ -61,51 +64,49 @@ type Span = 'days' | 'revoked';
             {{ row.parameter.points }} points when met.
           </p>
 
+          <!--
+            Always "from, arrow, to" on all three rows (stakeholder, 1 Dec
+            2026). A row that did not change used to drop its arrow and say
+            "unchanged" beside one value, so the three rows changed shape as
+            the answer below moved. Now the shape is fixed and "(unchanged)"
+            is added where the two sides are the same.
+          -->
           <dl class="effect" aria-live="polite">
             <div class="effect__row">
               <dt>This field</dt>
               <dd>
-                @if (points() !== row.points) {
-                  <span class="effect__from">{{ row.points }}</span>
-                  <mat-icon class="effect__arrow" aria-hidden="true">arrow_forward</mat-icon>
-                  <span class="sr-only">changes to</span>
-                }
+                <span class="effect__from">{{ row.points }}</span>
+                <mat-icon class="effect__arrow" aria-hidden="true">arrow_forward</mat-icon>
+                <span class="sr-only">{{ points() === row.points ? 'stays' : 'changes to' }}</span>
                 <span class="effect__to">{{ points() }}</span>
                 <span class="effect__unit">points</span>
                 @if (points() === row.points) {
-                  <span class="effect__same">unchanged</span>
+                  <span class="effect__same">(unchanged)</span>
                 }
               </dd>
             </div>
             <div class="effect__row">
               <dt>Player total</dt>
               <dd>
-                @if (newTotal() !== store.total()) {
-                  <span class="effect__from">{{ store.total() | number }}</span>
-                  <mat-icon class="effect__arrow" aria-hidden="true">arrow_forward</mat-icon>
-                  <span class="sr-only">changes to</span>
-                }
+                <span class="effect__from">{{ store.total() | number }}</span>
+                <mat-icon class="effect__arrow" aria-hidden="true">arrow_forward</mat-icon>
+                <span class="sr-only">{{ newTotal() === store.total() ? 'stays' : 'changes to' }}</span>
                 <span class="effect__to what__total">{{ newTotal() | number }}</span>
                 <span class="effect__unit">points</span>
                 @if (newTotal() === store.total()) {
-                  <span class="effect__same">unchanged</span>
+                  <span class="effect__same">(unchanged)</span>
                 }
               </dd>
             </div>
-            <!-- The rating is a reading of its own, with its own label - not
-                 a tag hung on the total. It is the consequence the other two
-                 lead to, so it is the last line. -->
             <div class="effect__row">
               <dt>Risk rating</dt>
               <dd>
-                @if (newBand().id !== store.band().id) {
-                  <ui-pill size="sm" rim [tone]="tone(store.band().id)">{{ store.band().label }}</ui-pill>
-                  <mat-icon class="effect__arrow" aria-hidden="true">arrow_forward</mat-icon>
-                  <span class="sr-only">changes to</span>
-                }
+                <ui-pill size="sm" rim [tone]="tone(store.band().id)">{{ store.band().label }}</ui-pill>
+                <mat-icon class="effect__arrow" aria-hidden="true">arrow_forward</mat-icon>
+                <span class="sr-only">{{ newBand().id === store.band().id ? 'stays' : 'changes to' }}</span>
                 <ui-pill size="sm" rim [tone]="tone(newBand().id)">{{ newBand().label }}</ui-pill>
                 @if (newBand().id === store.band().id) {
-                  <span class="effect__same">unchanged</span>
+                  <span class="effect__same">(unchanged)</span>
                 }
               </dd>
             </div>
@@ -156,6 +157,13 @@ type Span = 'days' | 'revoked';
                 (change)="$event.stopPropagation()"
               />
               <span class="days__unit" aria-hidden="true">days</span>
+              <!-- The date the number works out to: "30 days" is arithmetic
+                   the agent should not have to do, and the date is what goes
+                   in a case note. Only while this answer is chosen and the
+                   number is one that can be saved. -->
+              @if (span() === 'days' && daysValid()) {
+                <span class="days__ends" aria-live="polite">Ends {{ endsOn() }}</span>
+              }
             </div>
             @if (daysError()) {
               <p class="days__error" id="days-error" role="alert">Enter a whole number from 1 to 365</p>
@@ -177,15 +185,97 @@ type Span = 'days' | 'revoked';
           ></textarea>
           <span class="field__hint" id="reason-hint">Required. It is recorded in the audit log.</span>
         </label>
+        } @else {
+          <!--
+            Revoking asks why, too (stakeholder, 1 Dec 2026). It used to be
+            one press with an Undo afterwards and nothing in the log but
+            "revoked"; a reviewer could see that it happened and not on what
+            grounds. The override's own reason is not reused: why it was made
+            and why it is being removed are two different facts.
+          -->
+          <div class="what">
+            <p class="what__name">{{ row.parameter.label }}</p>
+            <p class="what__system">
+              Revoking hands this field back to the system, which has it as
+              {{ row.met ? 'met' : 'not met' }}.
+            </p>
+            <dl class="effect">
+              <div class="effect__row">
+                <dt>This field</dt>
+                <dd>
+                  <span class="effect__from">{{ row.points }}</span>
+                  <mat-icon class="effect__arrow" aria-hidden="true">arrow_forward</mat-icon>
+                  <span class="sr-only">{{ systemPoints() === row.points ? 'stays' : 'changes to' }}</span>
+                  <span class="effect__to">{{ systemPoints() }}</span>
+                  <span class="effect__unit">points</span>
+                  @if (systemPoints() === row.points) {
+                    <span class="effect__same">(unchanged)</span>
+                  }
+                </dd>
+              </div>
+              <div class="effect__row">
+                <dt>Player total</dt>
+                <dd>
+                  <span class="effect__from">{{ store.total() | number }}</span>
+                  <mat-icon class="effect__arrow" aria-hidden="true">arrow_forward</mat-icon>
+                  <span class="sr-only">{{ revokedTotal() === store.total() ? 'stays' : 'changes to' }}</span>
+                  <span class="effect__to">{{ revokedTotal() | number }}</span>
+                  <span class="effect__unit">points</span>
+                  @if (revokedTotal() === store.total()) {
+                    <span class="effect__same">(unchanged)</span>
+                  }
+                </dd>
+              </div>
+              <div class="effect__row">
+                <dt>Risk rating</dt>
+                <dd>
+                  <ui-pill size="sm" rim [tone]="tone(store.band().id)">{{ store.band().label }}</ui-pill>
+                  <mat-icon class="effect__arrow" aria-hidden="true">arrow_forward</mat-icon>
+                  <span class="sr-only">{{ revokedBand().id === store.band().id ? 'stays' : 'changes to' }}</span>
+                  <ui-pill size="sm" rim [tone]="tone(revokedBand().id)">{{ revokedBand().label }}</ui-pill>
+                  @if (revokedBand().id === store.band().id) {
+                    <span class="effect__same">(unchanged)</span>
+                  }
+                </dd>
+              </div>
+            </dl>
+          </div>
+          <label class="field">
+            <span class="field__label">Reason for revoking</span>
+            <textarea
+              class="field__input revoke-reason"
+              rows="3"
+              aria-required="true"
+              aria-describedby="revoke-hint"
+              [value]="revokeReason()"
+              (input)="revokeReason.set($any($event.target).value)"
+              placeholder="What changed since the override was made?"
+            ></textarea>
+            <span class="field__hint" id="revoke-hint">Required. It is recorded in the audit log.</span>
+          </label>
+        }
 
         <ng-container dialogActions>
-          @if (row.override) {
-            <button class="revoke" mat-button type="button" (click)="revoke(row)">Revoke override</button>
+          @if (revoking()) {
+            <button mat-button type="button" (click)="revoking.set(false)">Back</button>
+            <button
+              class="danger-button-filled"
+              mat-flat-button
+              type="button"
+              [disabled]="!revokeReason().trim()"
+              (click)="revoke(row)"
+            >
+              Revoke override
+            </button>
+          } @else {
+            @if (row.override) {
+              <button class="revoke" mat-button type="button" (click)="startRevoke()">Revoke override</button>
+            }
+            <button mat-button type="button" (click)="close()">Cancel</button>
+            <button mat-flat-button color="primary" type="button" [disabled]="!valid()" (click)="save(row)">
+              Save override
+            </button>
           }
-          <button mat-button type="button" (click)="close()">Cancel</button>
-          <button mat-flat-button color="primary" type="button" [disabled]="!valid()" (click)="save(row)">
-            Save override
-          </button>
         </ng-container>
       </dialog-shell>
     }
@@ -267,11 +357,6 @@ type Span = 'days' | 'revoked';
       .effect__same {
         color: var(--foreground-secondary);
       }
-      /* Set off from the value it qualifies. */
-      .effect__same::before {
-        content: '·';
-        margin-right: 6px;
-      }
       mat-icon.effect__arrow {
         font-size: 16px;
         width: 16px;
@@ -312,6 +397,13 @@ type Span = 'days' | 'revoked';
         display: flex;
         align-items: center;
         gap: var(--lds-core-spacing-2, 8px);
+      }
+      /* On the right, where the eye finishes the line. */
+      .days__ends {
+        margin-left: var(--lds-core-spacing-2, 8px);
+        color: var(--foreground-secondary);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
       }
       .days__input {
         width: 76px;
@@ -475,8 +567,30 @@ export class ScoreOverrideDialogComponent {
     });
   }
 
+  /** The second step of a revoke: the same dialog, asking why. */
+  readonly revoking = signal(false);
+  readonly revokeReason = signal('');
+  /** What the system gives the field once the override is gone. */
+  readonly systemPoints = computed(() => (this.row?.met ? this.row.parameter.points : 0));
+  readonly revokedTotal = computed(() => this.store.total() - (this.row?.points ?? 0) + this.systemPoints());
+  readonly revokedBand = computed(() => bandFor(this.revokedTotal()));
+
+  /** "31 Dec 2026": the last day the override counts, as the store works it out. */
+  readonly endsOn = computed(() => {
+    const end = new Date();
+    end.setDate(end.getDate() + this.days());
+    return END.format(end);
+  });
+
+  startRevoke(): void {
+    this.revoking.set(true);
+    setTimeout(() => document.querySelector<HTMLElement>('score-override-dialog .revoke-reason')?.focus());
+  }
+
   revoke(row: ScoreRow): void {
-    this.store.revokeOverride(row.parameter.id);
+    const reason = this.revokeReason().trim();
+    if (!reason) return;
+    this.store.revokeOverride(row.parameter.id, reason);
   }
 
   close(): void {

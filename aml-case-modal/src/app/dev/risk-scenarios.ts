@@ -42,11 +42,12 @@ const met = (...ids: string[]): Record<string, ScoreEntry> =>
   Object.fromEntries(ids.map((id) => [id, { met: true }]));
 
 let seq = 0;
-const event = (daysAgo: number, what: string, who = 'System'): AuditEvent => ({
+const event = (daysAgo: number, what: string, who = 'System', reason?: string): AuditEvent => ({
   id: `r${seq++}`,
   at: ago(daysAgo),
   what,
   who,
+  ...(reason ? { reason } : {}),
 });
 
 const checkpoints = (
@@ -103,14 +104,14 @@ export const RISK_SCENARIOS: readonly RiskScenario[] = [
   {
     id: 'R-02',
     label: 'R-02 - Medium risk, 10 points from High',
-    hint: '115 points with an AML case open. Override any 10-point field (Roulette, Blackjack, Crash games) to 10 and the rating crosses into High in front of you.',
+    hint: '90 points with an AML case open. Override any 10-point field (Roulette, Blackjack, Crash games) to 10 and the rating crosses into High in front of you.',
     activeCase: 'AML',
     snapshot: () => ({
       entries: met('linked-household', 'par-link', 'high-deposit', 'stacking'),
       log: [
-        event(2, 'AML case #AML-1042 created'),
-        event(2, 'Risk rating changed from Low risk to Medium risk'),
-        event(2, 'PAR link met: +50 points, total 115'),
+        event(2, 'PAR link met: +25 points, total 90'),
+        event(9, 'AML case #AML-1042 created'),
+        event(9, 'Risk rating changed from Low risk to Medium risk'),
         event(9, 'Stacking deposits met: +20 points, total 65'),
         event(16, 'High single deposit: £2,000 met: +20 points, total 45'),
         event(70, 'Linked account (household link) met: +25 points, total 25'),
@@ -126,14 +127,14 @@ export const RISK_SCENARIOS: readonly RiskScenario[] = [
   {
     id: 'R-03',
     label: 'R-03 - High risk, one override',
-    hint: 'The master frame: 200 points, an EDD case open, one field overridden until revoked, three closed cases.',
+    hint: 'The master frame: 175 points, an EDD case open, one field overridden until revoked, three closed cases.',
     activeCase: 'EDD',
     snapshot: () => HIGH_RISK,
   },
   {
     id: 'R-04',
     label: 'R-04 - Critical, sixteen fields scoring',
-    hint: '1,105 points on a sanctions match. Sixteen fields score, so the risk card lists five and counts the rest. Nothing is promised above Critical.',
+    hint: '1,080 points on a sanctions match. Sixteen fields score, across all six sections. Nothing is promised above Critical.',
     activeCase: 'AML',
     snapshot: () => ({
       entries: met(
@@ -143,19 +144,18 @@ export const RISK_SCENARIOS: readonly RiskScenario[] = [
       ),
       log: [
         event(0, 'AML case #AML-1042 created'),
-        event(0, 'Risk rating changed from High risk to Critical'),
-        event(0, 'Sanctioned individual met: +500 points, total 1105'),
-        event(3, 'International PEP met: +125 points, total 605'),
-        event(3, 'Stacking deposits, 3 times in 7 days met: +50 points, total 480'),
-        event(4, 'Withdrawing without betting, 3 times in 7 days met: +50 points, total 430'),
-        event(5, 'High single deposit: £2,000, 3 times in 7 days met: +50 points, total 380'),
-        event(8, 'IP address from a black list country met: +50 points, total 330'),
+        event(0, 'Sanctioned individual met: +500 points, total 1080'),
+        event(3, 'International PEP met: +125 points, total 580'),
+        event(3, 'Stacking deposits, 3 times in 7 days met: +50 points, total 455'),
+        event(4, 'Withdrawing without betting, 3 times in 7 days met: +50 points, total 405'),
+        event(5, 'High single deposit: £2,000, 3 times in 7 days met: +50 points, total 355'),
+        event(8, 'IP address from a black list country met: +50 points, total 305'),
         event(30, 'AML case #AML-0931 resolved', 'Daniel Reyes'),
         event(44, 'AML case #AML-0931 created'),
-        event(44, 'Risk rating changed from Medium risk to High risk'),
+        event(44, 'Risk rating changed from High risk to Critical'),
       ],
       archive: [
-        { id: 'AML-0931', opened: ago(44), closed: ago(30), trigger: 'Risk rating: Medium to High', severity: 'EDD' },
+        { id: 'AML-0931', opened: ago(44), closed: ago(30), trigger: 'Risk rating: High to Critical', severity: 'EDD' },
         { id: 'AML-0702', opened: ago(160), closed: ago(151), trigger: 'Risk rating: Low to Medium', severity: 'AML' },
       ],
       checkpoints: checkpoints(
@@ -172,7 +172,8 @@ export const RISK_SCENARIOS: readonly RiskScenario[] = [
     activeCase: 'EDD',
     snapshot: () => ({
       entries: {
-        ...met('linked-similar', 'par-link'),
+        // 170 with the overrides below: High risk under the 100-199 band.
+        ...met('par-link'),
         // Ran out four days ago: seven days, made eleven days back. The
         // field is met, so it is scoring its 20 again.
         stacking: {
@@ -203,17 +204,35 @@ export const RISK_SCENARIOS: readonly RiskScenario[] = [
         },
       },
       log: [
-        event(0, 'Domestic PEP overridden to 75 points, for 14 days: total 245', 'Liz Fernandez'),
-        event(4, 'Stacking deposits override ended: back to 20 points, total 170'),
-        event(6, 'Occupation associated with risk overridden to 50 points, until revoked: total 150', 'Amara Okafor'),
-        event(11, 'Stacking deposits overridden to 0 points, for 7 days: total 100', 'Daniel Reyes'),
-        event(12, 'Roulette overridden to 0 points, for 90 days: total 120', 'Daniel Reyes'),
-        event(27, 'High single deposit: £2,000 overridden to 0 points, for 30 days: total 130', 'Priya Raman-Castellanos'),
+        event(0, 'Risk rating changed from Medium risk to High risk'),
+        event(0, 'Domestic PEP overridden to 75 points, for 14 days: total 170', 'Liz Fernandez', 'Customer disclosed a seat on the county council.'),
+        event(4, 'Stacking deposits override ended: back to 20 points, total 95'),
+        event(6, 'Risk rating changed from Low risk to Medium risk'),
+        event(6, 'Occupation associated with risk overridden to 50 points, until revoked: total 75', 'Amara Okafor', 'Customer confirmed on a call that they are paid in cash at a casino.'),
+        event(11, 'Stacking deposits overridden to 0 points, for 7 days: total 25', 'Daniel Reyes', 'Deposits were split by the bank, not by the customer.'),
+        event(12, 'Risk rating changed from Medium risk to Low risk'),
+        event(12, 'Roulette overridden to 0 points, for 90 days: total 45', 'Daniel Reyes', 'One low-stake session. The customer plays lottery only.'),
+        event(27, 'High single deposit: £2,000 overridden to 0 points, for 30 days: total 55', 'Priya Raman-Castellanos', 'Deposit was the proceeds of a house sale, evidenced by a completion statement.'),
         event(28, 'AML case #AML-1042 created'),
-        event(28, 'Risk rating changed from Medium risk to High risk'),
+        event(28, 'Risk rating changed from Low risk to Medium risk'),
       ],
       archive: HIGH_RISK.archive,
-      checkpoints: HIGH_RISK.checkpoints,
+      // The one state where a checkpoint is already this player's own: what
+      // an overridden checkpoint looks like, without having to make one.
+      checkpoints: HIGH_RISK.checkpoints.map((checkpoint) =>
+        checkpoint.id === 'lifetime-deposits'
+          ? {
+              ...checkpoint,
+              override: {
+                amount: 40000,
+                actions: 'Open an EDD case',
+                reason: 'Source of funds verified to £40,000 from the sale of a property.',
+                by: 'Priya Raman-Castellanos',
+                at: ago(9),
+              },
+            }
+          : checkpoint,
+      ),
     }),
   },
   {
