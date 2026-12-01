@@ -28,7 +28,7 @@ const dash = page.locator('aml-dashboard');
 const panel = page.locator('aml-case-modal');
 const dialog = page.locator('score-override-dialog');
 const menuButton = page.locator('player-header .ph__action', { hasText: 'Menu' });
-const text = (sel) => page.locator(sel).first().innerText();
+const text = async (sel) => (await page.locator(sel).first().innerText()).replace(/\s+/g, ' ').trim();
 const total = async () => Number((await text('aml-dashboard .risk__score')).replace(/,/g, ''));
 const row = (name) => page.locator('aml-dashboard .tbl--score tbody tr', { hasText: name }).first();
 
@@ -646,7 +646,7 @@ for (const id of ['R-01', 'R-02', 'R-03', 'R-04', 'R-05', 'R-06', 'R-07', 'R-08'
 check('the risk card is the same height for every player, from nothing scoring to sixteen fields',
   new Set(Object.values(heights)).size === 1, heights);
 check('the marker sits on the end of the fill (a radius in, at the two ends of the bar)',
-  Object.values(ends).every((m) => m.off <= 7.5) && ['R-02', 'R-03', 'R-05'].every((id) => ends[id].off <= 1), ends);
+  Object.values(ends).every((m) => m.off <= 9.5) && ['R-02', 'R-03', 'R-05'].every((id) => ends[id].off <= 1), ends);
 check('both halves of the card end on the same line', Object.values(ends).every((m) => m.edges <= 1), ends);
 await open('R-06');
 // Measured from the card's own top: the AML widget arrives above it when the

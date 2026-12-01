@@ -103,11 +103,28 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
               </p>
             }
           </div>
-          <p class="risk__line">
-            <ui-pill class="risk__band" rim [tone]="tone(store.band())">{{ store.band().label }}</ui-pill>
+          <!--
+            The score leads, in ink, at twice its old size; the rating and how
+            far the next one is sit beside it (1 Dec 2026, chosen from four
+            versions in a picker). Rejected: "Meter" - four tall coloured
+            blocks, whose strongest colour sat on bands the player is not in;
+            "Solid" - the rating half as one block of the rating's colour,
+            too heavy for a page opened all day and with no system pill on
+            it; and a score in the rating's colour, which Liz turned back to
+            ink: the number is the fact, the pill says what it means.
+          -->
+          <div class="risk__top">
             <span class="risk__score">{{ store.total() | number }}</span>
-            <span class="risk__unit">points</span>
-          </p>
+            <div class="risk__side">
+              <ui-pill class="risk__band" rim [tone]="tone(store.band())">{{ store.band().label }}</ui-pill>
+              @if (store.nextBand(); as next) {
+                <span class="risk__next">{{ next.start - store.total() }} points to {{ next.label }}</span>
+              } @else {
+                <!-- Critical has no next band; the line still says where the player stands. -->
+                <span class="risk__highest">The highest rating</span>
+              }
+            </div>
+          </div>
 
           <!-- One picture, one sentence for a screen reader. The four ranges
                are printed under the bar, so the thresholds need no tooltip. -->
@@ -137,18 +154,6 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
               }
             </div>
           </div>
-
-          <!-- The scale's own caption: how far to the next band is a fact
-               about the scale, so it sits under it. It used to share a line
-               with the "since" date at the foot of the card, which left 45px
-               of nothing between the ranges and the two lines below. -->
-          @if (store.nextBand(); as next) {
-            <p class="risk__next">{{ next.start - store.total() }} points to {{ next.label }}</p>
-          } @else {
-            <!-- Critical has no next band. The line's room is kept, so the
-                 card is the same height at every rating. -->
-            <p class="risk__next-room" aria-hidden="true"></p>
-          }
 
           <!-- Two lines, always two: where the rating stands, then the case.
                Run together they wrapped at some widths and not at others, and
@@ -810,27 +815,40 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         border-left: 1px solid var(--line);
       }
       /**
-       * One rule for the measures, from the palette: a band at rest is its
-       * hue's 200 step, and filled it is the 700. Amber-700 is what makes
-       * Medium read as amber - it used to borrow the pill's ink, amber-900,
-       * which is brown. High and Critical share a hue, so Critical sits one
-       * step deeper at both ends (300 and 800) and the two can be told apart.
+       * The scale wears on-light semantic tokens: a band at rest is its tone's
+       * subdued rim colour (the pills' own rims), and filled it is the tone's
+       * -strong background. The rest colours were the tone backgrounds for an
+       * afternoon, at 1.1:1 on the card: stakeholders called the card grey
+       * and dull, and the bar is where colour means something. High and Critical share a resting
+       * colour; Critical fills two steps darker.
        */
       .hero {
-        --low-rest: var(--lds-color-palette-green-200);
-        --low-fill: var(--lds-color-palette-green-700);
-        --medium-rest: var(--lds-color-palette-amber-200);
-        --medium-fill: var(--lds-color-palette-amber-700);
-        --high-rest: var(--lds-color-palette-red-200);
-        --high-fill: var(--lds-color-palette-red-700);
+        --low-rest: var(--border-success-subdued);
+        --low-fill: var(--lds-color-background-success-strong);
+        --medium-rest: var(--border-warning-subdued);
+        /* amber-600, not the -strong amber-700. The amber ramp turns as it
+           darkens: 200 is a yellow (hue 96) and 700 an orange-brown (hue 49),
+           so the fill looked like another colour laid on the track. 600 is
+           the lightest step that still makes 3:1 on the card (3.19), and it
+           reads as amber. No semantic token carries it. */
+        --medium-fill: var(--lds-color-palette-amber-600);
+        --high-rest: var(--border-negative-subdued);
+        --high-fill: var(--lds-color-background-negative-strong);
+        /* One step deeper than High at rest too (red-300), so the last two
+           bands are not one pink when the player is in neither. */
         --critical-rest: var(--lds-color-palette-red-300);
-        --critical-fill: var(--lds-color-palette-red-800);
+        /* Two steps darker than High, so the two most serious ratings are
+           not one red. It is a pressed-state token doing a rating's job: a
+           Critical token is owed to the Style Guide. */
+        --critical-fill: var(--lds-color-background-negative-strong-pressed);
       }
       .hero[data-band='low'] {
         --strong: var(--low-fill);
       }
       .hero[data-band='medium'] {
         --strong: var(--medium-fill);
+        /* The band's name is 12px text and needs 4.5:1: amber-600 is 3.19. */
+        --strong-ink: var(--lds-color-background-warning-strong);
       }
       .hero[data-band='high'] {
         --strong: var(--high-fill);
@@ -996,26 +1014,27 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         color: var(--foreground-secondary);
         font-variant-numeric: tabular-nums;
       }
-      .risk__line {
+      .risk__top {
         display: flex;
-        align-items: baseline;
-        gap: var(--lds-core-spacing-2, 8px);
-        margin: var(--lds-core-spacing-2, 8px) 0 0;
-      }
-      /* The pill is a fixed-height box, so it centres on the numeral rather
-         than hanging off the shared baseline. */
-      .risk__band {
-        align-self: center;
-        margin-right: var(--lds-core-spacing-1, 4px);
+        align-items: center;
+        gap: var(--lds-core-spacing-4, 16px);
+        margin-top: var(--lds-core-spacing-1, 4px);
       }
       .risk__score {
-        font-size: 32px;
-        line-height: 40px;
+        font-size: 64px;
+        line-height: 68px;
         font-weight: 600;
-        letter-spacing: -0.01em;
+        letter-spacing: -0.03em;
         font-variant-numeric: tabular-nums;
       }
-      .risk__unit,
+      .risk__side {
+        display: grid;
+        justify-items: start;
+        gap: var(--lds-core-spacing-1, 4px);
+        min-width: 0;
+      }
+      .risk__next,
+      .risk__highest,
       .risk__foot {
         color: var(--foreground-secondary);
       }
@@ -1043,10 +1062,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         white-space: nowrap;
       }
       .risk__next,
-      .risk__next-room {
-        min-height: 20px;
-        margin: var(--lds-core-spacing-2, 8px) 0 0;
-        color: var(--foreground-secondary);
+      .risk__highest {
         font-variant-numeric: tabular-nums;
       }
       .risk__when {
@@ -1060,7 +1076,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
        * to draw; what the agent needs is which band, and how far through it.
        */
       .scale {
-        margin-top: var(--lds-core-spacing-4, 16px);
+        margin-top: var(--lds-core-spacing-2, 8px);
       }
       .scale__track {
         position: relative;
@@ -1078,8 +1094,8 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
        */
       .scale__seg {
         position: relative;
-        height: 6px;
-        border-radius: 3px;
+        height: 8px;
+        border-radius: 4px;
         overflow: hidden;
       }
       .scale__seg[data-band='low'] {
@@ -1120,7 +1136,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         inset: 0;
         pointer-events: none;
         transform: translateX(
-          clamp(6px, calc(var(--i) * (25% + 1px) + var(--t) * (25% - 3px)), calc(100% - 6px))
+          clamp(8px, calc(var(--i) * (25% + 1px) + var(--t) * (25% - 3px)), calc(100% - 8px))
         );
         transition: transform 240ms cubic-bezier(0.77, 0, 0.175, 1);
       }
@@ -1133,9 +1149,9 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         position: absolute;
         left: 0;
         top: 50%;
-        width: 12px;
-        height: 12px;
-        margin: -6px 0 0 -6px;
+        width: 16px;
+        height: 16px;
+        margin: -8px 0 0 -8px;
         border-radius: 50%;
         background: var(--foreground-primary);
         box-shadow:
@@ -1168,8 +1184,10 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         line-height: 16px;
         color: var(--foreground-secondary);
       }
+      /* The player's band is named in its own colour: with the score in ink,
+         this and the bar above it are where the rating's colour lives. */
       .scale__key.is-current {
-        color: var(--foreground-primary);
+        color: var(--strong-ink, var(--strong));
       }
       .scale__name {
         font-weight: 600;

@@ -165,6 +165,18 @@
   --lds-color-palette-violet-900: #44159D;
   --lds-color-palette-violet-950: #270A6B;
 
+  /* LDS semantic colours, on-light. Only the ones a component reads are
+     declared (1 Dec 2026): a component takes a semantic token, never a
+     palette step, because a step says nothing about the theme it is for -
+     green-200 is foreground-on-success ON DARK. */
+  --lds-color-background-success: var(--lds-color-palette-green-100);
+  --lds-color-background-success-strong: var(--lds-color-palette-green-700);
+  --lds-color-background-warning-subdued: var(--lds-color-palette-amber-100);
+  --lds-color-background-warning-strong: var(--lds-color-palette-amber-700);
+  --lds-color-background-negative: var(--lds-color-palette-red-100);
+  --lds-color-background-negative-strong: var(--lds-color-palette-red-700);
+  --lds-color-background-negative-strong-pressed: var(--lds-color-palette-red-900);
+
   /**
    * LDS core spacing scale (lds-core-spacing-*), 2 Nov 2026. The names keep
    * the scale's step numbers; a dot in the step ("0.5") becomes a hyphen,
