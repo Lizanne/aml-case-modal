@@ -20,7 +20,7 @@ const ICON: Record<RiskStatus, string | null> = {
 };
 
 /**
- * A risk status: Risk flagged, No risk or Action required.
+ * A risk status: High risk, Low risk or Action required.
  *
  * Three signals, never colour alone: a tinted fill, an icon and the word.
  * It IS the pill - a ui-pill in the danger, success or warn tone with the
@@ -92,7 +92,7 @@ export class RiskStatusComponent {
   /**
    * Overrides the word - a field name on a required-actions chip. Never a
    * synonym for the status: the finalise table once said "Risk" where the
-   * rows said "Risk flagged", and one status with two words is two statuses.
+   * rows said "High risk", and one status with two words is two statuses.
    */
   @Input() label: string | null = null;
   /**

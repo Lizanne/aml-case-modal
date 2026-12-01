@@ -69,7 +69,7 @@ async function assess(id, answer, note) {
   await page.waitForTimeout(400);
   await page.locator('record-form textarea').fill(note);
   await page
-    .locator(`record-form fieldset.field--risk mat-radio-button:has-text("${answer === 'Yes' ? 'Risk flagged' : 'No risk'}") input`)
+    .locator(`record-form fieldset.field--risk mat-radio-button:has-text("${answer === 'Yes' ? 'High risk' : 'Low risk'}") input`)
     .check({ force: true });
   await keepLock();
   previewSeen.push(await page.locator('record-form .field__legend risk-status [data-risk]').getAttribute('data-risk').catch(() => null));
@@ -102,8 +102,8 @@ check('it opens on click, rows return', (await accToggle.getAttribute('aria-expa
 check('Account information shows no status', (await page.locator('risk-assessment .ra-sec').first().locator('risk-status').count()) === 0);
 await accToggle.click(); await page.waitForTimeout(400);
 const sum = await text('risk-assessment .ra-sum');
-// The summary is sections now, in the pills' inks: "4 sections risk · 0 no risk" (feedback 12 Nov 2026).
-check('the summary counts the sections', /2 to assess\s*·\s*4 sections risk\s*·\s*0 no risk/.test(sum), sum);
+// The summary is sections now, in the pills' inks: "4 sections high risk · 0 low risk" (feedback 12 Nov 2026).
+check('the summary counts the sections', /2 to assess\s*·\s*4 sections high risk\s*·\s*0 low risk/.test(sum), sum);
 const headBefore = await page.evaluate(() => document.querySelector('.head__main').getBoundingClientRect().top);
 await page.locator('risk-assessment .ra-sum__filter').click(); await page.waitForTimeout(300);
 check('"2 to assess" shows only the fields to assess - both, on one screen, under their own bands', await page.evaluate(() => {
@@ -221,9 +221,11 @@ check('the three statuses wear the ui-pill tones: tint and ink, no border colour
     is('no-risk', 'rgb(240, 253, 244)', 'rgba(0, 0, 0, 0)', 'rgb(20, 83, 45)') &&
     is('action-required', 'rgb(254, 243, 199)', 'rgba(0, 0, 0, 0)', 'rgb(120, 53, 15)');
 }));
-check('Employment & occupation is No risk', (await statusOf('employment-occupation')) === 'no-risk');
-check('Linked accounts is Risk flagged', (await statusOf('linked-accounts')) === 'risk');
+check('Employment & occupation is Low risk', (await statusOf('employment-occupation')) === 'no-risk');
+check('Linked accounts is High risk', (await statusOf('linked-accounts')) === 'risk');
 check('Open source searches is Action required', (await statusOf('open-source-searches')) === 'action-required');
+const ossValue = async () => (await page.locator('risk-assessment [data-field="open-source-searches"]').innerText()).replace(/\s+/g, ' ');
+check('and reads "No searches recorded" until it is assessed', /No searches recorded/.test(await ossValue()), await ossValue());
 check('Document requests is Action required', (await statusOf('document-requests')) === 'action-required');
 const infoCount = await page.locator('risk-assessment button.ra-info').count();
 const rowCount = await page.locator('risk-assessment .ra-row').count();
@@ -391,7 +393,7 @@ check('the options are radios named with the outcomes, stacked like the lock cho
   const radios = [...document.querySelectorAll('record-form fieldset.field--risk mat-radio-button')];
   const labels = radios.map((r) => r.textContent.trim());
   const tops = radios.map((r) => Math.round(r.getBoundingClientRect().top));
-  return labels.join() === 'Risk flagged,No risk' && tops[1] > tops[0] &&
+  return labels.join() === 'High risk,Low risk' && tops[1] > tops[0] &&
     document.querySelectorAll('record-form fieldset.field--risk risk-status').length === 0;
 }));
 check('the group is a named radiogroup', await page.evaluate(() => {
@@ -402,12 +404,12 @@ check('the group is a named radiogroup', await page.evaluate(() => {
 check('focus is in the note', await page.evaluate(() => document.activeElement?.tagName === 'TEXTAREA'));
 await form.locator('textarea').fill('Score of 112 traced to a shared device flag; reviewed with fraud team.');
 check('Save is disabled until a Risk answer is chosen', await form.locator('button[type="submit"]').isDisabled());
-await form.locator('fieldset.field--risk mat-radio-button:has-text("Risk flagged") input').check({ force: true });
+await form.locator('fieldset.field--risk mat-radio-button:has-text("High risk") input').check({ force: true });
 await page.waitForTimeout(100);
 await keepLock(form);
 await form.locator('button[type="submit"]').click();
 await page.waitForTimeout(300);
-check('the field now says Risk flagged', (await statusOf('latest-fraud-scores')) === 'risk');
+check('the field now says High risk', (await statusOf('latest-fraud-scores')) === 'risk');
 check('and that an agent set it', /Manual/.test(await field('latest-fraud-scores').locator('.ra-row__meta').innerText()));
 // The card is titled by its field, the status beside the title, no "Was ..." (feedback 12 Nov 2026).
 const card = page.locator('outcome-card:has-text("Latest fraud scores")');
@@ -419,14 +421,15 @@ check('once chosen, the answer is previewed as its status pill beside the legend
 
 console.log('\nOverride a system risk');
 await assess('employment-occupation', 'Yes', 'Occupation updated by the player to a cash-intensive role.');
-check('No risk overridden to Risk flagged', (await statusOf('employment-occupation')) === 'risk');
+check('Low risk overridden to High risk', (await statusOf('employment-occupation')) === 'risk');
 // The card no longer says what it replaced (feedback 12 Nov 2026); the new status sits beside the title.
 check('the card wears the new status beside its title', (await page.locator('outcome-card:has-text("Employment & occupation") .card__title risk-status [data-risk="risk"]').count()) === 1 &&
-  !/Was No risk/.test(await page.locator('outcome-card:has-text("Employment & occupation")').innerText()));
+  !/Was Low risk/.test(await page.locator('outcome-card:has-text("Employment & occupation")').innerText()));
 
 console.log('\nFinalize, then close');
 await assess('deposit-spike', 'No', 'Spike matches a declared bonus payment.');
 await assess('open-source-searches', 'No', 'No adverse media.');
+check('once recorded, Open source searches reads "Not autofilled - assessed manually"', /Not autofilled - assessed manually/.test(await ossValue()) && !/No searches recorded/.test(await ossValue()), await ossValue());
 check('Finalise still disabled with Document requests left', await finalizeBtn.isDisabled());
 await assess('document-requests', 'No', 'Documents in order.');
 check('Finalise is enabled once nothing is Action required', await finalizeBtn.isEnabled());
@@ -446,7 +449,7 @@ const rows = await fin.locator('section-risk-table tbody tr').evaluateAll((trs) 
   trs.map((tr) => `${tr.querySelector('th').textContent.trim()} ${tr.querySelector('.status__text').textContent.trim()}`),
 );
 check('it shows a table of sections, without Account information', rows.length === 6 && !rows.some((r) => /Account information/.test(r)), rows.join('|'));
-check('a section is Risk flagged if any field in it is, in the same words as the rows', rows.includes('Verification risks Risk flagged') && rows.includes('Open source intelligence No risk'), rows.join('|'));
+check('a section is High risk if any field in it is, in the same words as the rows', rows.includes('Verification risks High risk') && rows.includes('Open source intelligence Low risk'), rows.join('|'));
 await fin.locator('textarea').fill('Overall: enhanced monitoring.');
 await keepLock(fin);
 await fin.locator('button[type="submit"]').click();
@@ -635,17 +638,17 @@ check('the placeholder shows the field and its status pill',
 await act('document-requests');
 await page.waitForTimeout(400);
 await page.locator('record-form textarea').fill('In order.');
-await page.locator('record-form fieldset.field--risk mat-radio-button:has-text("Risk flagged") input').check({ force: true });
+await page.locator('record-form fieldset.field--risk mat-radio-button:has-text("High risk") input').check({ force: true });
 await keepLock();
 await page.locator('record-form button[type="submit"]').click();
 await page.waitForTimeout(400);
 // Recede (13 Nov 2026): a done chip is the quiet neutral pill; a risk shows
 // as its red flag glyph, not as a red chip.
-check('a done Risk flagged assessment recedes: neutral chip, red flag, named with its result', await page.evaluate(() => {
+check('a done High risk assessment recedes: neutral chip, red flag, named with its result', await page.evaluate(() => {
   const docs = [...document.querySelectorAll('required-chips ui-pill.chip--done')].find((c) => /Document requests/.test(c.getAttribute('aria-label') ?? ''));
   const icon = docs?.querySelector('mat-icon');
   return docs?.getAttribute('data-tone') === 'neutral' && docs.getAttribute('data-result') === 'risk' &&
-    icon?.textContent.trim() === 'flag' && /: done, Risk flagged$/.test(docs.getAttribute('aria-label'));
+    icon?.textContent.trim() === 'flag' && /: done, High risk$/.test(docs.getAttribute('aria-label'));
 }));
 // Document requests was just assessed above, so its placeholder is gone; read the other one.
 check('and each Assess risk button names its field',
@@ -678,7 +681,7 @@ await page.waitForTimeout(400);
 check('opened from a placeholder, the row is marked too',
   (await field('document-requests').getAttribute('aria-current')) === 'true');
 await page.locator('record-form textarea').fill('In order.');
-await page.locator('record-form fieldset.field--risk mat-radio-button:has-text("No risk") input').check({ force: true });
+await page.locator('record-form fieldset.field--risk mat-radio-button:has-text("Low risk") input').check({ force: true });
 await keepLock();
 await page.locator('record-form button[type="submit"]').click();
 await page.waitForTimeout(400);

@@ -131,6 +131,7 @@ export function deriveRiskFields(generation: number, stream: StreamItem[]): Risk
       field.status = item.assessment.risk;
       field.assessedBy = item.actor;
       field.assessedAt = item.at;
+      if (field.def.assessedValue) field.value = [field.def.assessedValue];
     } else if (isResyncCompleted(item)) {
       for (const id of item.riskChangedIds) {
         const field = state.get(id);
@@ -139,6 +140,7 @@ export function deriveRiskFields(generation: number, stream: StreamItem[]): Risk
         field.assessedBy = null;
         field.assessedAt = null;
         field.required = true;
+        field.value = readings[id].value;
       }
     }
   }
@@ -542,7 +544,7 @@ export class CaseStore {
     this.riskFields().filter((f) => f.status === 'action-required'),
   );
 
-  /** Finalise is enabled once every non-informational field is Risk or No risk. */
+  /** Finalise is enabled once every non-informational field is Risk or Low risk. */
   readonly canFinalize = computed(() => this.actionRequiredFields().length === 0);
 
   /**
@@ -1415,7 +1417,7 @@ export class CaseStore {
     const items: StreamItem[] = raw.map((r) => {
       // The fixture still says 'open-source-searches': that record IS the
       // assessment of the Open source searches field now. The fixture's note
-      // reads as a clear result, so it is replayed as No risk.
+      // reads as a clear result, so it is replayed as Low risk.
       if (r.kind === 'outcome' && r.actionType === 'open-source-searches') {
         const def = riskFieldDef('open-source-searches')!;
         return {

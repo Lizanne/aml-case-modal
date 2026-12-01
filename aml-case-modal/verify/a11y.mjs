@@ -211,7 +211,7 @@ check('each chip states its own status in its accessible name', await page.evalu
     assess.length > 0 &&
     plain.every((c) => /: done$/.test(c.getAttribute('aria-label') || '')) &&
     plain.every((c) => !/pending|done/i.test(c.textContent)) &&
-    assess.every((c) => /: (Action required|No risk|Risk flagged)$/.test(c.getAttribute('aria-label') || ''))
+    assess.every((c) => /: (Action required|Low risk|High risk)$/.test(c.getAttribute('aria-label') || ''))
   );
 }));
 await go('02');

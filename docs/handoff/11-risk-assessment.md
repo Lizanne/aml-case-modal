@@ -166,8 +166,8 @@ Three signals, never colour alone: a tinted fill, an icon and the word.
 
 | Status | Word | Icon | Fill / rim / ink |
 |---|---|---|---|
-| `risk` | Risk flagged | `flag` | `--danger-bg` / `--border-negative-subdued` / `--danger-deep` (#7F1D1D, label and icon) |
-| `no-risk` | No risk | `check_circle` | `--success-bg-subtle` / `--border-success-subdued` / `--success` |
+| `risk` | High risk | `flag` | `--danger-bg` / `--border-negative-subdued` / `--danger-deep` (#7F1D1D, label and icon) |
+| `no-risk` | Low risk | `check_circle` | `--success-bg-subtle` / `--border-success-subdued` / `--success` |
 | `action-required` | Action required | `help_outline` | `--warn-bg` / `--border-warning-subdued` / `--warn` |
 | `informational` | - | - | **not rendered** |
 
@@ -177,7 +177,7 @@ Measured contrasts are in [10-button-colours.md](10-button-colours.md).
 > **Why these colours and no others:** they are `ui-pill`'s danger, success
 > and warn tones with the subdued rims its dotted form wears. A status is the
 > same red, green or amber it is in the case header and the cases table, so
-> the Risk assessment adds no colour of its own. An outlined No risk and two
+> the Risk assessment adds no colour of its own. An outlined Low risk and two
 > hover mixes were tried and dropped for that reason.
 
 **Always a label.** `risk-status` is a `<span>` everywhere - the row, the
@@ -189,7 +189,7 @@ pressable.
 | Action | When | Build | Name |
 |---|---|---|---|
 | **Assess** | the field is Action required | `mat-button` (text), 32 tall, no ripple, `scale(0.96)` on press; label and state layer in `--link` (#1D4ED8) - the "2 to assess" jump's ink, the same action | `Assess <Field>` |
-| **Change assessment** | the field is Risk flagged or No risk | `mat-icon-button`, 32 × 32, 18px `edit` in `--foreground-secondary`, primary on hover; tooltip `Change assessment` | `Change assessment of <Field>` |
+| **Change assessment** | the field is High risk or Low risk | `mat-icon-button`, 32 × 32, 18px `edit` in `--foreground-secondary`, primary on hover; tooltip `Change assessment` | `Change assessment of <Field>` |
 
 Both sit in one right-aligned slot, 64px min, after the pill, so every pill
 ends on the same vertical line whichever action follows it. Both are pulled
@@ -321,13 +321,13 @@ The form (see `record-form` in [03](03-components.md)): heading `Assess risk -
 choice, then `Cancel` and `Save assessment`.
 
 **Your assessment is a radio group**, two options stacked like the lock choice
-beneath it, labelled with the outcomes - `Risk flagged` and `No risk`, the
+beneath it, labelled with the outcomes - `High risk` and `Low risk`, the
 words the field's row, its chip and its card will show - so nothing is
 translated from a Yes or a No. Radios and not the status pills themselves: a
 pill is a label everywhere else in the product, or the way into this form,
 and an input that looks like a label is one shape with two meanings.
 
-**Prefill:** a field already at Risk flagged or No risk opens with that radio
+**Prefill:** a field already at High risk or Low risk opens with that radio
 chosen, so an override starts from the current call. Action required opens
 with neither chosen; the agent must choose.
 
@@ -375,9 +375,9 @@ the top of the form. Starting the *same* action again just reveals the form.
 Open source searches: Action required` as the accessible name. Pending is
 amber Action required. Done **recedes** (13 Nov 2026): a neutral pill with
 the label in `--foreground-secondary` and a result glyph - `flag` in
-`--danger-deep` for Risk flagged, `check_circle` in `--success` for No risk or
+`--danger-deep` for High risk, `check_circle` in `--success` for Low risk or
 any other done item - so a flagged field reads as done, with its risk still
-visible. The accessible name ends `done, Risk flagged` / `done, No risk`.
+visible. The accessible name ends `done, High risk` / `done, Low risk`.
 Player contact and Finalise show their labels (`Contact`, `Finalise` narrow).
 
 **Placeholders.** `<Field>` with its Action required pill beside the title +
@@ -403,7 +403,7 @@ choice, `Cancel` and `Finalise`. **No attachments.** Save needs the note and
 the lock choice, and `canFinalize` still true.
 
 The table: one row per assessed section, **Risk** if any field in the section
-is Risk flagged, else **No risk**. Account information is not in it. A real
+is High risk, else **Low risk**. Account information is not in it. A real
 `<table>` with a visually hidden caption, column headers and a row header per
 section.
 
@@ -480,7 +480,7 @@ Values in [10-button-colours.md](10-button-colours.md).
 | Summary | `<N> to assess · <N> flagged · <N> no risk` · `Nothing to assess` |
 | Disclosure | `Account information · 6 fields` |
 | Finalised line | `Finalised by <agent> · <stamp>` |
-| Status words | `Risk flagged` · `No risk` · `Action required` |
+| Status words | `High risk` · `Low risk` · `Action required` |
 | Open row | `Assessing` |
 | Tooltip | `<definition>` ⏎⏎ `Risk if: <rule>` |
 | Trigger entry | `New trigger added - <type>` / `<detail>` |
@@ -488,13 +488,13 @@ Values in [10-button-colours.md](10-button-colours.md).
 | Overlay | `Resyncing` |
 | Resync entry | `Resync completed` / `No changes.` or `Updated values: A, B. Risk associated with A changed - manual action needed.` |
 | Resync reasons | `Lock the case to resync.` · `Another agent holds the lock.` · `Resyncing.` · `The risk assessment is finalised.` |
-| Assess form | `Assess risk - <Field>` / note placeholder `What did you check, and what did you find?` / `Your assessment`: `Risk flagged` · `No risk` / `Save assessment` |
+| Assess form | `Assess risk - <Field>` / note placeholder `What did you check, and what did you find?` / `Your assessment`: `High risk` · `Low risk` / `Save assessment` |
 | Assess error | `Choose whether this field is a risk.` |
 | Assess card | `<Status>` `Was <previous>` |
 | Draft guard | `Save or cancel this draft before starting <title>.` |
 | Placeholders | `<Field>` + status pill · `Assess` / `Contact player - not recorded` · `Record` / `Finalise risk assessment` · `Finalise` / `Assess <A> and <B> first.` |
 | Finalise form | `Finalise risk assessment` / `Risk by section` / `A section is a risk if any field in it is.` / note placeholder `Summarise the overall risk and what it rests on.` / `Finalise` |
-| Finalise card | `Risk assessment finalised` + table (`Section` / `Result`, `Risk` / `No risk`) |
+| Finalise card | `Risk assessment finalised` + table (`Section` / `Result`, `Risk` / `Low risk`) |
 | Timeline | `Trigger added: <type>` · `Risk assessment resynced` · `Risk assessed: <Field> - <Status>` · `Risk assessment finalised` |
 
 ---
@@ -510,7 +510,7 @@ Values in [10-button-colours.md](10-button-colours.md).
 | An unavailable Resync explains itself on press | A press that does nothing | `disabledInteractive` leaves the button clickable by design; a press that is silently ignored reads as broken, so it shows the reason the hover gets |
 | Account information collapsed by default, in place | Moved to the bottom, or always open | Open, six status-less rows sat between the agent and the first field needing them. Collapsed in place keeps the PDF's order recognisable and puts the work above the fold |
 | A summary line with a jump | Nothing above the list | The primary action was the last row of a 2,400px list. The line names it where the eye lands and mirrors the chip bar's count |
-| The pill's colours, token for token | An outlined No risk and two hover mixes of its own | One status language across the header, the table and the panel; a colour that exists for one control is a colour nobody can reuse. Hover draws the rim in the ink instead of deepening the fill |
+| The pill's colours, token for token | An outlined Low risk and two hover mixes of its own | One status language across the header, the table and the panel; a colour that exists for one control is a colour nobody can reuse. Hover draws the rim in the ink instead of deepening the fill |
 | Section titles are sticky full-bleed bands in primary ink | An uppercase eyebrow 26px above its rows, in secondary ink | Rows sit 21px apart; a 26px gap is not a break, and a title lighter than its row labels does not head them. The band is a break the eye cannot miss, in the panel's own full-bleed vocabulary, and sticky it also says where you are in a 2,000px list |
 | Spacing from the LDS core scale | Values picked by eye | `--lds-core-spacing-*` in `styles.scss`, 2 Nov 2026. New spacing comes from the scale; the band uses 24 / 8 / 20 / 1 |
 | Resync hidden on a resolved case | Visible, unavailable | Nothing can change by then, and the resolved view removes every control, not just this one |
@@ -520,7 +520,7 @@ Values in [10-button-colours.md](10-button-colours.md).
 | Draft guard refuses rather than confirms | Confirm-and-discard | The trigger is in the other panel; revealing the work is the honest answer |
 | Assessment chips and placeholders are the field's status pill | A pending ring and a done tick, like the other required actions | "Done" hides whether it was a risk, and green-done beside red-flagged was the two panels disagreeing about one fact. The field name is the chip's word; the full `Assess risk - <Field>: <Status>` is its accessible name |
 | Override starts from the current answer | Empty radio every time | The agent is changing a call, so the form should show the call being changed |
-| The assessment is a vertical radio group labelled with the outcomes | `Risk · Yes / No` across; then, briefly, the two status pills as a toggle | A Yes had to be translated to a red pill, so the radios say `Risk flagged` / `No risk`. The pill toggle was tried and reverted: a pill is a label or an opener everywhere else, never an input, and the form's other choice is radios - one input vocabulary |
+| The assessment is a vertical radio group labelled with the outcomes | `Risk · Yes / No` across; then, briefly, the two status pills as a toggle | A Yes had to be translated to a red pill, so the radios say `High risk` / `Low risk`. The pill toggle was tried and reverted: a pill is a label or an opener everywhere else, never an input, and the form's other choice is radios - one input vocabulary |
 | The form is headed with the field clicked | `Assess risk - Open source searches` for every field (as the example notes read) | Read as a copy slip; the field name is the only thing that distinguishes one assessment from another |
 
 Open questions 12–16 and the items noted but not built are in
@@ -542,13 +542,13 @@ pass.
 - [ ] Unlocked, finalised or resolved: no Assess, no pencil
 - [ ] Unlocked, press Resync: nothing opens and the reason appears as its tooltip
 - [ ] Account information shows no status; every other field shows one
-- [ ] The two assessment chips are amber Action required pills, the same as their rows; after an assessment the chip reads No risk or Risk flagged, not a tick
+- [ ] The two assessment chips are amber Action required pills, the same as their rows; after an assessment the chip reads Low risk or High risk, not a tick
 - [ ] Every field has an info button whose tooltip shows on **Tab focus**
 - [ ] Dev `New trigger`: event row with warning icon, no amber in the strip, no banner, Record still enabled, Resync enabled
 - [ ] Resync → confirm → overlay → entry lists the five updated values and the two risks that changed; both fields Action required and on the required list; values replaced, old ones gone
 - [ ] Resync again → `No changes.`
 - [ ] Click a status: form opens headed with that field, note focused, row tinted with `Assessing`; neither assessment radio chosen and Save disabled until one is; save → status, `Assessed by`, card with `Was …`, focus back on the status, tint gone
-- [ ] Override a No risk to Yes → `Was No risk`
+- [ ] Override a Low risk to Yes → `Was Low risk`
 - [ ] With a typed note, click another status → the open form is revealed with the guard line, nothing lost
 - [ ] Finalise disabled and naming the fields left; enabled once none is Action required; its form has the table and no attachments; the card carries the table
 - [ ] After Finalise: statuses are labels, Resync unavailable and focusable with its reason, Submit decision enabled

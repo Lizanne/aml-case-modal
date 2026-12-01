@@ -95,9 +95,9 @@ import { RiskStatusComponent } from './risk-status.component';
         </button>
         <span class="ra-sum__dot" aria-hidden="true">·</span>
       }
-      <span class="ra-sum__part ra-sum__part--risk">{{ counts().sectionsRisk }} {{ counts().sectionsRisk === 1 ? 'section' : 'sections' }} risk</span>
+      <span class="ra-sum__part ra-sum__part--risk">{{ counts().sectionsRisk }} {{ counts().sectionsRisk === 1 ? 'section' : 'sections' }} high risk</span>
       <span class="ra-sum__dot" aria-hidden="true">·</span>
-      <span class="ra-sum__part ra-sum__part--no-risk">{{ counts().sectionsNoRisk }} no risk</span>
+      <span class="ra-sum__part ra-sum__part--no-risk">{{ counts().sectionsNoRisk }} low risk</span>
       @if (filtered()) {
         <span class="ra-sum__dot" aria-hidden="true">·</span>
         <button type="button" class="ra-sum__all" (click)="toggleToAssess()">Show all</button>
@@ -141,8 +141,8 @@ import { RiskStatusComponent } from './risk-status.component';
             </h3>
           } @else {
             <!-- The section's own result on its band (feedback 12 Nov 2026):
-                 Action required while any field is, Risk flagged if any field
-                 is, No risk otherwise - the same rule the finalise table uses. -->
+                 Action required while any field is, High risk if any field
+                 is, Low risk otherwise - the same rule the finalise table uses. -->
             <h3 class="ra-sec__title" [id]="sectionId(group.section)">
               <span class="ra-sec__label">{{ group.section }}</span>
               <risk-status class="ra-sec__status" size="sm" [status]="sectionStatus(group)" />
@@ -826,8 +826,8 @@ export class RiskAssessmentComponent implements OnDestroy {
 
   /**
    * A section's result, the finalise table's rule with the pending case
-   * added: Action required while any field is, Risk flagged if any field
-   * is, No risk otherwise.
+   * added: Action required while any field is, High risk if any field
+   * is, Low risk otherwise.
    */
   sectionStatus(group: { fields: { status: string }[] }): 'action-required' | 'risk' | 'no-risk' {
     if (group.fields.some((f) => f.status === 'action-required')) return 'action-required';

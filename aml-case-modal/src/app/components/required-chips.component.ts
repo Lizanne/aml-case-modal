@@ -35,7 +35,7 @@ import { PillComponent } from './ui-pill.component';
       <!--
         Recede (prototyped 13 Nov 2026): to do is the amber Action required
         pill, for every item. Done steps back - the neutral pill, with the
-        result as its glyph: a red flag for Risk flagged, a green tick for No
+        result as its glyph: a red flag for High risk, a green tick for No
         risk or a recorded action. The bar then answers "what's left" at a
         glance, and a finished risky field no longer reads as an open problem.
         The full red / green result stays on the field's row, band and card.

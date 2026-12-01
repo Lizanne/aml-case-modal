@@ -72,7 +72,7 @@ const CHECKS = {
     'save waits for the Risk answer': await p.locator('record-form button:has-text("Save assessment")').isDisabled(),
     // Answering and choosing the lock is all it takes: the file errors still do not block it.
     'save enabled despite the file errors once answered': await (async () => {
-      await p.locator('record-form fieldset.field--risk mat-radio-button:has-text("No risk") input').check({ force: true });
+      await p.locator('record-form fieldset.field--risk mat-radio-button:has-text("Low risk") input').check({ force: true });
       await p.locator('record-form fieldset.field--lock mat-radio-button:has-text("Keep the case locked") input').check({ force: true });
       await p.waitForTimeout(100);
       return p.locator('record-form button:has-text("Save assessment")').isEnabled();
@@ -87,7 +87,7 @@ const CHECKS = {
   }),
   '03': async (p) => ({
     'every chip done, Finalise included': (await p.locator('required-chips ui-pill.chip--done').count()) === 4,
-    'done assessment chips carry their result, No risk': (await p.locator('required-chips ui-pill.chip--done[data-result="no-risk"]').count()) === 2,
+    'done assessment chips carry their result, Low risk': (await p.locator('required-chips ui-pill.chip--done[data-result="no-risk"]').count()) === 2,
     'the risk assessment shows as finalised': (await p.locator('risk-assessment .ra-final').count()) === 1,
     'no placeholders': (await p.locator('action-placeholder').count()) === 0,
     // Two event rows now: the case's own creation heads the stream, and the
@@ -103,9 +103,9 @@ const CHECKS = {
   '04': async (p) => ({
     // Overriding a system risk: the form opened from the field's status.
     'the form assesses Employment & occupation': (await p.locator('record-form .form__title').innerText()).trim() === 'Assess risk - Employment & occupation',
-    'prefilled with the current answer': (await p.locator('record-form fieldset.field--risk mat-radio-button:has-text("No risk") input').isChecked()),
+    'prefilled with the current answer': (await p.locator('record-form fieldset.field--risk mat-radio-button:has-text("Low risk") input').isChecked()),
     'appended, not in a placeholder slot': (await p.locator('action-placeholder').count()) === 4,
-    'the field shows No risk': (await p.locator('risk-assessment [data-field="employment-occupation"] risk-status .status').getAttribute('data-risk')) === 'no-risk',
+    'the field shows Low risk': (await p.locator('risk-assessment [data-field="employment-occupation"] risk-status .status').getAttribute('data-risk')) === 'no-risk',
   }),
   '05': async (p) => ({
     'severity dialog open': (await p.locator('severity-dialog').count()) === 1,

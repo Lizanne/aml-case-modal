@@ -27,8 +27,8 @@ export type RiskAnswer = 'risk' | 'no-risk';
 
 export const RISK_STATUS_LABEL: Record<RiskStatus, string> = {
   informational: 'Informational',
-  risk: 'Risk flagged',
-  'no-risk': 'No risk',
+  risk: 'High risk',
+  'no-risk': 'Low risk',
   'action-required': 'Action required',
 };
 
@@ -43,6 +43,13 @@ export interface RiskFieldDef {
    * they open as Action required and are required assessments on every case.
    */
   manual?: boolean;
+  /**
+   * What the value reads once an agent has assessed the field. Open source
+   * searches has nothing the system can fill in: "No searches recorded" is
+   * only true until the searches are recorded, and after that the row says
+   * how it was assessed instead (stakeholder, 1 Dec 2026).
+   */
+  assessedValue?: string;
   /** What the field is. First half of the tooltip. */
   definition: string;
   /** When it counts as a risk. Second half of the tooltip. */
@@ -272,6 +279,7 @@ export const RISK_FIELDS: readonly RiskFieldDef[] = [
     section: 'Open source intelligence',
     label: 'Open source searches',
     manual: true,
+    assessedValue: 'Not autofilled - assessed manually',
     definition: 'Open source information found on the player.',
     riskIf: 'Set by the agent. Always needs a manual assessment.',
   },

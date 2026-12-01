@@ -99,7 +99,7 @@ await page.locator('record-form button:has-text("Save outcome")').click();
 await page.waitForTimeout(250);
 // Four required now: both assessments, the contact and Finalise.
 // Assessment chips are the field's risk status pill; Contact and Finalise keep
-// the pending / done pill. "Done" for an assessment is No risk or Risk flagged.
+// the pending / done pill. "Done" for an assessment is Low risk or High risk.
 const chipsPending = () => page.locator('required-chips risk-status [data-risk="action-required"]').count();
 const chipsDone = () => page.locator('required-chips ui-pill.chip--done').count();
 check('one chip done, three still pending', (await chipsDone()) === 1 && (await chipsPending()) === 3);
@@ -192,7 +192,7 @@ console.log('\nOpen question 2 - a trigger landing mid-draft preserves the draft
 await page.locator('action-placeholder button').first().click();
 await page.waitForTimeout(200);
 await fillForm({ note: 'Half-written notes.', lockChoice: 'Keep the case locked' });
-await page.locator('record-form fieldset.field--risk mat-radio-button:has-text("No risk") input').check({ force: true });
+await page.locator('record-form fieldset.field--risk mat-radio-button:has-text("Low risk") input').check({ force: true });
 await page.locator('dev-state-switcher button:has-text("New trigger")').click();
 await page.waitForTimeout(250);
 check('draft still open', (await page.locator('record-form form').count()) === 1);
@@ -207,7 +207,7 @@ for (let i = 0; i < 6 && (await page.locator('action-placeholder[data-key^="asse
   await page.locator('action-placeholder[data-key^="assess:"] button').first().click();
   await page.waitForTimeout(200);
   await fillForm({ note: 'Reviewed.', lockChoice: 'Keep the case locked' });
-  await page.locator('record-form fieldset.field--risk mat-radio-button:has-text("No risk") input').check({ force: true });
+  await page.locator('record-form fieldset.field--risk mat-radio-button:has-text("Low risk") input').check({ force: true });
   await page.waitForTimeout(100);
   await page.locator('record-form button:has-text("Save assessment")').click();
   await page.waitForTimeout(250);

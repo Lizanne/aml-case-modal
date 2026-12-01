@@ -164,8 +164,8 @@ import { scrollWithin } from '../core/scroll';
               [value]="draft.risk"
               (change)="store.patchDraft({ risk: $any($event).value })"
             >
-              <mat-radio-button value="risk">Risk flagged</mat-radio-button>
-              <mat-radio-button value="no-risk">No risk</mat-radio-button>
+              <mat-radio-button value="risk">High risk</mat-radio-button>
+              <mat-radio-button value="no-risk">Low risk</mat-radio-button>
             </mat-radio-group>
             @if (draft.attempted && !draft.risk) {
               <span class="field__error" role="alert">Choose whether this field is a risk.</span>

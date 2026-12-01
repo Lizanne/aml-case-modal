@@ -199,7 +199,7 @@ export const SCENARIOS: Scenario[] = [
   {
     id: '04',
     label: '04 - Overriding a risk from the Risk assessment',
-    hint: 'Clicking No risk on Employment & occupation opened the Assess risk form in the workflow, prefilled with the current answer.',
+    hint: 'Clicking Low risk on Employment & occupation opened the Assess risk form in the workflow, prefilled with the current answer.',
     apply: (s) => {
       s.seed({
         ...lockedToMe(s),
