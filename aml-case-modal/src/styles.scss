@@ -92,6 +92,80 @@
   --panel-bar-h: 48px;
 
   /**
+   * The LDS colour palette, as Liz gave it (2 Dec 2026). The primitives: use
+   * these when no semantic token above says what is needed, and never a raw
+   * hex. A colour that is not on this list is not in the system.
+   */
+  --lds-color-palette-black: #000000;
+  --lds-color-palette-white: #FFFFFF;
+  --lds-color-palette-zinc-50: #FAFAFA;
+  --lds-color-palette-zinc-100: #F4F4F5;
+  --lds-color-palette-zinc-200: #E4E4E7;
+  --lds-color-palette-zinc-300: #D4D4D8;
+  --lds-color-palette-zinc-400: #A1A1AA;
+  --lds-color-palette-zinc-500: #71717A;
+  --lds-color-palette-zinc-600: #52525B;
+  --lds-color-palette-zinc-700: #3F3F46;
+  --lds-color-palette-zinc-800: #27272A;
+  --lds-color-palette-zinc-900: #18181B;
+  --lds-color-palette-zinc-950: #09090B;
+  --lds-color-palette-red-50: #FEF2F2;
+  --lds-color-palette-red-100: #FEE2E2;
+  --lds-color-palette-red-200: #FECACA;
+  --lds-color-palette-red-300: #FCA5A5;
+  --lds-color-palette-red-400: #F87171;
+  --lds-color-palette-red-500: #EF4444;
+  --lds-color-palette-red-600: #DC2626;
+  --lds-color-palette-red-700: #B91C1C;
+  --lds-color-palette-red-800: #991B1B;
+  --lds-color-palette-red-900: #7F1D1D;
+  --lds-color-palette-red-950: #450A0A;
+  --lds-color-palette-amber-50: #FFFBEB;
+  --lds-color-palette-amber-100: #FEF3C7;
+  --lds-color-palette-amber-200: #FDE68A;
+  --lds-color-palette-amber-300: #FCD34D;
+  --lds-color-palette-amber-400: #FBBF24;
+  --lds-color-palette-amber-500: #F59E0B;
+  --lds-color-palette-amber-600: #D97706;
+  --lds-color-palette-amber-700: #B45309;
+  --lds-color-palette-amber-800: #92400E;
+  --lds-color-palette-amber-900: #78350F;
+  --lds-color-palette-amber-950: #451A03;
+  --lds-color-palette-green-50: #F0FDF4;
+  --lds-color-palette-green-100: #DCFCE7;
+  --lds-color-palette-green-200: #BBF7D0;
+  --lds-color-palette-green-300: #86EFAC;
+  --lds-color-palette-green-400: #4ADE80;
+  --lds-color-palette-green-500: #22C55E;
+  --lds-color-palette-green-600: #16A34A;
+  --lds-color-palette-green-700: #15803D;
+  --lds-color-palette-green-800: #166534;
+  --lds-color-palette-green-900: #14532D;
+  --lds-color-palette-green-950: #052E16;
+  --lds-color-palette-blue-50: #EFF6FF;
+  --lds-color-palette-blue-100: #DBEAFE;
+  --lds-color-palette-blue-200: #BFDBFE;
+  --lds-color-palette-blue-300: #93C5FD;
+  --lds-color-palette-blue-400: #60A5FA;
+  --lds-color-palette-blue-500: #3B82F6;
+  --lds-color-palette-blue-600: #2563EB;
+  --lds-color-palette-blue-700: #1D4ED8;
+  --lds-color-palette-blue-800: #1E40AF;
+  --lds-color-palette-blue-900: #1E3A8A;
+  --lds-color-palette-blue-950: #172554;
+  --lds-color-palette-violet-50: #F4F2FF;
+  --lds-color-palette-violet-100: #EBE8FF;
+  --lds-color-palette-violet-200: #D9D3FF;
+  --lds-color-palette-violet-300: #BDB0FF;
+  --lds-color-palette-violet-400: #9C83FF;
+  --lds-color-palette-violet-500: #7E51FF;
+  --lds-color-palette-violet-600: #783BFA;
+  --lds-color-palette-violet-700: #601BE6;
+  --lds-color-palette-violet-800: #5016C1;
+  --lds-color-palette-violet-900: #44159D;
+  --lds-color-palette-violet-950: #270A6B;
+
+  /**
    * LDS core spacing scale (lds-core-spacing-*), 2 Nov 2026. The names keep
    * the scale's step numbers; a dot in the step ("0.5") becomes a hyphen,
    * because a custom property name cannot carry one. New spacing is taken

@@ -116,7 +116,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
               A gauge that fills. Only the band the player is in is drawn in
               colour, filled as far as the score has got; every other band is
               the track's one grey. Critical has no upper limit, so there it
-              is simply full, with no marker claiming a position in it.
+              is simply full, with the marker resting on the end of the bar.
             -->
             <div class="scale__track" [attr.data-band]="store.band().id" [style.--i]="position().index" [style.--t]="position().through">
               @for (band of store.bands; track band.id; let i = $index) {
@@ -223,12 +223,6 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                   [attr.aria-label]="section.category + ', ' + section.points + ' points. Show the fields in this section'"
                 >
                   <span class="secs__name">{{ section.category }}</span>
-                  <!-- This section's share of the total, in the rating's own
-                       colour: which section is carrying the score is read
-                       before any number is. -->
-                  <span class="secs__bar" aria-hidden="true">
-                    <span [style.transform]="'scaleX(' + share(section.points) + ')'"></span>
-                  </span>
                   <span class="secs__pts">{{ section.points }}</span>
                 </button>
               </li>
@@ -426,7 +420,10 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                                  that is not is Low risk, whoever decided it. Who
                                  decided it is the Source column's job. -->
                             <td class="risk-cell">
-                              <ui-pill size="sm" [tone]="row.points > 0 ? 'danger' : 'success'">{{ row.points > 0 ? 'High risk' : 'Low risk' }}</ui-pill>
+                              <!-- rim: the EDD pill's ink (--danger-deep), as every other
+                                   High risk pill on the page has. Without it the
+                                   danger tone falls back to the brighter --danger. -->
+                              <ui-pill size="sm" rim [tone]="row.points > 0 ? 'danger' : 'success'">{{ row.points > 0 ? 'High risk' : 'Low risk' }}</ui-pill>
                             </td>
                             <!-- A zero says what it is a zero OF: the field's
                                  worth is on the row, not behind a tooltip. -->
@@ -788,8 +785,8 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         /* Half and half until the summary reaches 520px, then the rating
            side takes whatever more there is. */
         grid-template-columns: minmax(0, 1fr) minmax(0, min(50%, 520px));
-        gap: var(--lds-core-spacing-6, 24px);
-        padding: var(--lds-core-spacing-2, 8px);
+        gap: var(--lds-core-spacing-8, 32px);
+        padding: var(--lds-core-spacing-5, 20px);
       }
       .risk,
       .why {
@@ -798,50 +795,48 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         min-width: 0;
       }
       /**
-       * The rating's own colour, as a ground (stakeholder, 1 Dec 2026: "too
-       * grey and dull"). The half that says how high the risk is sits on the
-       * tint the rating's pill wears, so the card says High or Low before a
-       * word of it is read. No new colours: every value here is one the
-       * pills and their rims already use.
+       * Colour where it measures something, and nowhere else (2 Dec 2026).
        *
-       * Inner radius = the card's 12 less the 8 of padding around it.
+       * For a day the rating half sat on a block of its own tint, with a
+       * white pill and a coloured score on top: Liz's word for it was
+       * "retro", and the white pill was not a pill the system has. The card
+       * is the panel's white again, the pill is the ordinary pill, and the
+       * score is ink. What stays coloured is the scale - every band in its
+       * own colour - and the bars beside each section, because those are
+       * the two things on the card that are measurements.
        */
-      .risk {
-        padding: var(--lds-core-spacing-3, 12px);
-        border-radius: 4px;
-        background: var(--tint);
+      .why {
+        padding-left: var(--lds-core-spacing-8, 32px);
+        border-left: 1px solid var(--line);
       }
-      /* On its own tint a pill has no edge: the ground IS its fill. So here
-         it sits on the panel's white, inside the rim its tone already has. */
-      .risk .risk__band:not([data-tone='danger-solid']) {
-        border-color: var(--rim);
-        background: var(--panel);
+      /**
+       * One rule for the measures, from the palette: a band at rest is its
+       * hue's 200 step, and filled it is the 700. Amber-700 is what makes
+       * Medium read as amber - it used to borrow the pill's ink, amber-900,
+       * which is brown. High and Critical share a hue, so Critical sits one
+       * step deeper at both ends (300 and 800) and the two can be told apart.
+       */
+      .hero {
+        --low-rest: var(--lds-color-palette-green-200);
+        --low-fill: var(--lds-color-palette-green-700);
+        --medium-rest: var(--lds-color-palette-amber-200);
+        --medium-fill: var(--lds-color-palette-amber-700);
+        --high-rest: var(--lds-color-palette-red-200);
+        --high-fill: var(--lds-color-palette-red-700);
+        --critical-rest: var(--lds-color-palette-red-300);
+        --critical-fill: var(--lds-color-palette-red-800);
       }
       .hero[data-band='low'] {
-        --rim: var(--border-success-subdued);
-        --tint: var(--success-bg-subtle);
-        --ink: var(--success);
-        --strong: var(--foreground-success);
+        --strong: var(--low-fill);
       }
       .hero[data-band='medium'] {
-        --rim: var(--border-warning-subdued);
-        --tint: var(--warn-bg);
-        --ink: var(--warn);
-        --strong: var(--warn);
+        --strong: var(--medium-fill);
       }
       .hero[data-band='high'] {
-        --rim: var(--border-negative-subdued);
-        --tint: var(--danger-bg);
-        --ink: var(--danger-deep);
-        --strong: var(--danger);
+        --strong: var(--high-fill);
       }
       .hero[data-band='critical'] {
-        --tint: var(--danger-bg-strong);
-        --ink: var(--danger-deep);
-        --strong: var(--danger);
-      }
-      .why {
-        padding: var(--lds-core-spacing-3, 12px) var(--lds-core-spacing-3, 12px) var(--lds-core-spacing-3, 12px) 0;
+        --strong: var(--critical-fill);
       }
       /* ---- the six sections ------------------------------------------- */
       .secs {
@@ -849,44 +844,42 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         padding: 0;
         list-style: none;
       }
-      .secs li + li {
-        border-top: 1px solid var(--line);
-      }
+      /* No rules between the rows. The hover ground is wider than the text
+         column, so a rule the width of the text stopped 8px short of the
+         ground at both ends and read as a broken border round it. */
       .secs__btn {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(48px, 120px) 40px;
+        /* Name and points, nothing between (2 Dec 2026). A bar of the
+           section's share of the total sat here; its track read as a maximum
+           the scoring does not have, and it repeated the number beside it. */
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
         gap: var(--lds-core-spacing-3, 12px);
-        width: 100%;
-        min-height: var(--driver-row);
-        padding: 0;
+        /* The row's surface runs 8px past its text on both sides, so the
+           hover ground has room around the words while the words stay on
+           the card's own left edge. */
+        width: calc(100% + 16px);
+        /* 40px under a pointer, the phone's 44px under a thumb. */
+        min-height: max(40px, var(--driver-row));
+        margin: 0 -8px;
+        padding: 0 8px;
         border: 0;
-        border-radius: 2px;
+        border-radius: 6px;
         background: none;
         font: inherit;
         text-align: left;
         color: var(--foreground-primary);
         cursor: pointer;
+        transition: background-color 150ms ease;
       }
+      /* Ink, not link blue (2 Dec 2026). Six blue names in a column were the
+         loudest thing on a card whose subject is the rating beside them, and
+         a row that opens a list is a row, not a link: it lights under the
+         pointer as the table rows below do. */
       .secs__name {
-        color: var(--link);
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-      }
-      .secs__bar {
-        height: 6px;
-        border-radius: 3px;
-        background: var(--line);
-        overflow: hidden;
-      }
-      .secs__bar span {
-        display: block;
-        height: 100%;
-        border-radius: inherit;
-        background: var(--strong);
-        transform-origin: left center;
-        transition: transform 240ms cubic-bezier(0.77, 0, 0.175, 1);
       }
       .secs__pts {
         text-align: right;
@@ -899,18 +892,17 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         font-weight: 400;
         color: var(--foreground-secondary);
       }
-      .secs__btn:active .secs__name {
-        color: var(--link-hover);
+      .secs__btn:active,
+      .secs__btn[aria-expanded='true'] {
+        background: var(--surface-hover);
       }
       @media (hover: hover) and (pointer: fine) {
-        .secs__btn:hover .secs__name {
-          color: var(--link-hover);
-          text-decoration: underline;
-          text-underline-offset: 2px;
+        .secs__btn:hover {
+          background: var(--surface-hover);
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        .secs__bar span {
+        .secs__btn {
           transition: none;
         }
       }
@@ -1017,7 +1009,6 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         margin-right: var(--lds-core-spacing-1, 4px);
       }
       .risk__score {
-        color: var(--ink);
         font-size: 32px;
         line-height: 40px;
         font-weight: 600;
@@ -1087,19 +1078,21 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
        */
       .scale__seg {
         position: relative;
-        height: 8px;
-        border-radius: 4px;
+        height: 6px;
+        border-radius: 3px;
         overflow: hidden;
       }
       .scale__seg[data-band='low'] {
-        background: var(--border-success-subdued);
+        background: var(--low-rest);
       }
       .scale__seg[data-band='medium'] {
-        background: var(--border-warning-subdued);
+        background: var(--medium-rest);
       }
-      .scale__seg[data-band='high'],
+      .scale__seg[data-band='high'] {
+        background: var(--high-rest);
+      }
       .scale__seg[data-band='critical'] {
-        background: var(--border-negative-subdued);
+        background: var(--critical-rest);
       }
       .scale__fill {
         position: absolute;
@@ -1109,15 +1102,8 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         transform-origin: left center;
         transition: transform 240ms cubic-bezier(0.77, 0, 0.175, 1);
       }
-      .scale__seg.is-current[data-band='low'] .scale__fill {
-        background: var(--foreground-success);
-      }
-      .scale__seg.is-current[data-band='medium'] .scale__fill {
-        background: var(--warn);
-      }
-      .scale__seg.is-current[data-band='high'] .scale__fill,
-      .scale__seg.is-current[data-band='critical'] .scale__fill {
-        background: var(--danger);
+      .scale__seg.is-current .scale__fill {
+        background: var(--strong);
       }
       /**
        * The rail is the track's own box, moved along it. A segment is a
@@ -1134,7 +1120,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         inset: 0;
         pointer-events: none;
         transform: translateX(
-          clamp(7px, calc(var(--i) * (25% + 1px) + var(--t) * (25% - 3px)), calc(100% - 7px))
+          clamp(6px, calc(var(--i) * (25% + 1px) + var(--t) * (25% - 3px)), calc(100% - 6px))
         );
         transition: transform 240ms cubic-bezier(0.77, 0, 0.175, 1);
       }
@@ -1147,9 +1133,9 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         position: absolute;
         left: 0;
         top: 50%;
-        width: 14px;
-        height: 14px;
-        margin: -7px 0 0 -7px;
+        width: 12px;
+        height: 12px;
+        margin: -6px 0 0 -6px;
         border-radius: 50%;
         background: var(--foreground-primary);
         box-shadow:
@@ -1157,18 +1143,11 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
           0 1px 3px 2px rgba(24, 24, 27, 0.16);
         transition: opacity 150ms ease-out;
       }
-      /* Nowhere to point to in a band with no end. */
-      .scale__track[data-band='critical'] .scale__marker {
-        opacity: 0;
-      }
-      .scale__track[data-band='low'] .scale__marker {
-        background: var(--foreground-success);
-      }
-      .scale__track[data-band='medium'] .scale__marker {
-        background: var(--warn);
-      }
-      .scale__track[data-band='high'] .scale__marker {
-        background: var(--danger);
+      /* Critical has no end, so its marker rests on the end of the bar: at
+         the top of the scale or past it. It was hidden until 2 Dec 2026, and
+         a marker missing from the most serious rating read as a fault. */
+      .scale__marker {
+        background: var(--strong);
       }
       @media (prefers-reduced-motion: reduce) {
         .scale__rail,
@@ -1927,12 +1906,6 @@ export class AmlDashboardComponent {
     const rows = this.store.sections().flatMap((section) => section.rows);
     return { met: rows.filter((row) => row.points > 0).length, all: rows.length };
   });
-
-  /** A section's share of the total, for its bar. 0 when nothing scores. */
-  share(points: number): number {
-    const total = this.store.total();
-    return total > 0 ? Math.min(1, points / total) : 0;
-  }
 
   readonly tabIndex = computed(() => TABS.indexOf(this.store.tab()));
 

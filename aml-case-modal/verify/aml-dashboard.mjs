@@ -155,10 +155,7 @@ const pills = await page.evaluate(() => {
   probe.remove();
   return out;
 });
-// On the tinted panel the pill sits on white inside its tone's rim (1 Dec
-// 2026), so its ground is no longer the EDD pill's. Size, type and ink are.
-const noGround = (v) => v.replace(/ rgba?\([^)]*\) (rgb\([^)]*\))$/, ' $1');
-check('the High risk pill is the EDD pill in size, type and ink', noGround(pills.band) === noGround(pills.edd), pills);
+check('the High risk pill is the EDD pill: same size, type, ground and ink', pills.band === pills.edd, pills);
 
 console.log('\nScore-card');
 check('23 parameters in 6 sections',
@@ -177,6 +174,11 @@ check('the Risk column says High risk or Low risk on every row, nothing else',
   (await page.locator('aml-dashboard .tbl--score .risk-cell').allInnerTexts()).every((t) => /^(High risk|Low risk)$/.test(t.trim())) &&
   (await row('PAR link').locator('.risk-cell').innerText()).trim() === 'High risk' && (await row('Domestic PEP').locator('.risk-cell').innerText()).trim() === 'Low risk' &&
   (await page.locator('aml-dashboard .tbl--score thead th').nth(2).innerText()) === 'Risk');
+check('a High risk pill in the score-card wears the EDD pill\'s ink, like the one in the risk card',
+  await page.evaluate(() => { const ink = (el) => getComputedStyle(el).color; const cell = [...document.querySelectorAll('aml-dashboard .tbl--score .risk-cell ui-pill')].find((e) => e.textContent.trim() === 'High risk');
+    // A real EDD pill, built the way the app builds one, so the check does not depend on the widget being on the page.
+    const edd = document.createElement('ui-pill'); for (const a of cell.attributes) if (a.name.startsWith('_ngcontent') || a.name.startsWith('_nghost')) edd.setAttribute(a.name, ''); edd.setAttribute('data-sev', 'EDD'); cell.after(edd);
+    const out = ink(cell) === ink(edd) && ink(cell) === ink(document.querySelector('aml-dashboard .risk__band')) && ink(cell) === 'rgb(127, 29, 29)'; edd.remove(); return out; }));
 check('every row says Auto or Override, with a pencil beside it',
   (await page.locator('aml-dashboard .tbl--score tbody .src ui-pill').allInnerTexts()).filter((t) => t === 'Auto').length === 22 &&
   (await page.locator('aml-dashboard .tbl--score tbody .src .icon-btn').count()) === 23);
@@ -635,8 +637,7 @@ for (const id of ['R-01', 'R-02', 'R-03', 'R-04', 'R-05', 'R-06', 'R-07', 'R-08'
   const m = await page.evaluate(() => {
     const r = (sel) => document.querySelector(sel).getBoundingClientRect();
     const hero = r('aml-dashboard .hero'), marker = r('aml-dashboard .scale__marker'), fill = r('aml-dashboard .scale__seg.is-current .scale__fill');
-    // The tinted panel and the list beside it: two boxes, one bottom edge.
-    const foot = r('aml-dashboard .risk'), why = r('aml-dashboard .why');
+    const foot = r('aml-dashboard .risk__foot'), why = r('aml-dashboard .why');
     return { h: hero.height, off: Math.abs(marker.left + marker.width / 2 - fill.right), edges: Math.abs(foot.bottom - why.bottom) };
   });
   heights[id] = m.h;
