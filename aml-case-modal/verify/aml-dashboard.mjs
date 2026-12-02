@@ -95,6 +95,21 @@ const marker = await page.evaluate(() => {
   return { x: m.left + m.width / 2, from: seg.left, to: seg.right, band: document.querySelector('aml-dashboard .scale__seg.is-current').dataset.band };
 });
 check('the marker sits inside the High band', marker.band === 'high' && marker.x >= marker.from && marker.x <= marker.to, marker);
+const bar = await page.evaluate(() => {
+  const segs = [...document.querySelectorAll('aml-dashboard .scale__seg')];
+  const keys = [...document.querySelectorAll('aml-dashboard .scale__key')];
+  const unit = segs[0].getBoundingClientRect().width;
+  return {
+    widths: segs.map((seg) => +(seg.getBoundingClientRect().width / unit).toFixed(2)),
+    filled: segs.map((seg) => +(seg.firstElementChild.getBoundingClientRect().width / seg.getBoundingClientRect().width).toFixed(2)),
+    inks: segs.map((seg) => getComputedStyle(seg.firstElementChild).backgroundColor),
+    keys: keys.map((key, i) => Math.abs(key.getBoundingClientRect().left - segs[i].getBoundingClientRect().left) <= 1),
+  };
+});
+check('the bands are as wide as their point ranges: High twice Low, Critical a cap',
+  bar.widths.join() === '1,1,2,1' && bar.keys.every(Boolean), bar);
+check('the fill starts at 0: Low and Medium are full under a High rating, each in its own colour',
+  bar.filled[0] === 1 && bar.filled[1] === 1 && bar.filled[2] === 0.75 && bar.filled[3] === 0 && new Set(bar.inks.slice(0, 3)).size === 3, bar);
 check('the scale has one spoken sentence', ((await page.locator('aml-dashboard .scale').getAttribute('aria-label')) ?? '').startsWith('175 points, High risk.'));
 const doc = page.locator('aml-dashboard .ad__doc');
 {

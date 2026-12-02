@@ -130,12 +130,21 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                are printed under the bar, so the thresholds need no tooltip. -->
           <div class="scale" role="img" [attr.aria-label]="scaleLabel()">
             <!--
-              A gauge that fills. Only the band the player is in is drawn in
-              colour, filled as far as the score has got; every other band is
-              the track's one grey. Critical has no upper limit, so there it
-              is simply full, with the marker resting on the end of the bar.
+              A gauge that fills from 0. Every band the score has passed is
+              full in its own strong colour, the player's band is filled as
+              far as the score has got, and the bands ahead stay pale. The
+              segments are as wide as their point ranges. Critical has no
+              upper limit, so it is a short cap: full once reached, with the
+              marker resting on the end of the bar.
             -->
-            <div class="scale__track" [attr.data-band]="store.band().id" [style.--i]="position().index" [style.--t]="position().through">
+            <div
+              class="scale__track"
+              [attr.data-band]="store.band().id"
+              [style.grid-template-columns]="columns"
+              [style.--i]="position().index"
+              [style.--f]="position().along"
+              [style.--g]="store.bands.length - 1"
+            >
               @for (band of store.bands; track band.id; let i = $index) {
                 <span class="scale__seg" [attr.data-band]="band.id" [class.is-current]="band.id === store.band().id">
                   <span class="scale__fill" [style.transform]="'scaleX(' + fill(i) + ')'"></span>
@@ -145,7 +154,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                 <span class="scale__marker"></span>
               </span>
             </div>
-            <div class="scale__legend" aria-hidden="true">
+            <div class="scale__legend" aria-hidden="true" [style.grid-template-columns]="columns">
               @for (band of store.bands; track band.id) {
                 <span class="scale__key" [class.is-current]="band.id === store.band().id">
                   <span class="scale__name">{{ band.label }}</span>
@@ -1071,9 +1080,11 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
       }
 
       /**
-       * Four equal segments, not four to scale. To scale, Low and Medium
-       * together would be a tenth of the bar and Critical would have no end
-       * to draw; what the agent needs is which band, and how far through it.
+       * Four segments to scale (2 Dec 2026): Low and Medium are 50 points
+       * each and High is 100, so High is twice as wide and a point moves the
+       * marker the same distance anywhere on the bar. Critical has no end to
+       * draw, so it is a cap as wide as the narrowest band. The columns are
+       * set on the element from the bands themselves.
        */
       .scale {
         margin-top: var(--lds-core-spacing-2, 8px);
@@ -1081,16 +1092,15 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
       .scale__track {
         position: relative;
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
         gap: 4px;
       }
       /**
-       * Every band in its own colour, all the time (1 Dec 2026). The bar
-       * used to be grey except for the band the player was in; now it is the
-       * scale itself - green, amber, red - at rest in the rims' pale steps,
-       * and the player's band is filled in the strong one as far as the score
-       * has got. Still one fill and one marker: the colour says where the
-       * bands are, the fill says where the player is.
+       * Every band in its own colour, all the time (1 Dec 2026): green,
+       * amber, red, at rest in the rims' pale steps. The fill starts at 0
+       * (2 Dec 2026): each band the score has passed is full in its own
+       * strong colour, and the player's band is filled as far as the score
+       * has got. One marker: the pale colour says where the bands are, the
+       * strong colour says how far the player has come.
        */
       .scale__seg {
         position: relative;
@@ -1114,17 +1124,27 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         position: absolute;
         inset: 0;
         border-radius: inherit;
-        background: transparent;
         transform-origin: left center;
         transition: transform 240ms cubic-bezier(0.77, 0, 0.175, 1);
       }
-      .scale__seg.is-current .scale__fill {
-        background: var(--strong);
+      /* A band ahead of the score is scaled to nothing, so its colour only
+         shows once the score reaches it. */
+      .scale__seg[data-band='low'] .scale__fill {
+        background: var(--low-fill);
+      }
+      .scale__seg[data-band='medium'] .scale__fill {
+        background: var(--medium-fill);
+      }
+      .scale__seg[data-band='high'] .scale__fill {
+        background: var(--high-fill);
+      }
+      .scale__seg[data-band='critical'] .scale__fill {
+        background: var(--critical-fill);
       }
       /**
-       * The rail is the track's own box, moved along it. A segment is a
-       * quarter of the track less its share of the three 4px gaps (25% - 3px),
-       * and starts one segment and one gap after the last (25% + 1px) - so
+       * The rail is the track's own box, moved along it. The segments share
+       * the track less its 4px gaps (--g of them); --f is how much of that
+       * the score has covered, and --i is how many gaps it has crossed - so
        * the marker lands on the end of the fill to the pixel, and slides
        * across a gap when the rating changes rather than jumping it.
        *
@@ -1136,7 +1156,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         inset: 0;
         pointer-events: none;
         transform: translateX(
-          clamp(8px, calc(var(--i) * (25% + 1px) + var(--t) * (25% - 3px)), calc(100% - 8px))
+          clamp(8px, calc(var(--f) * (100% - var(--g) * 4px) + var(--i) * 4px), calc(100% - 8px))
         );
         transition: transform 240ms cubic-bezier(0.77, 0, 0.175, 1);
       }
@@ -1174,12 +1194,16 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
       }
       .scale__legend {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 4px;
+        column-gap: 4px;
         margin-top: var(--lds-core-spacing-2, 8px);
       }
+      /* Name and range share the legend's two rows, so where a narrow band
+         wraps its name ("Medium risk" on a phone) the four ranges still sit
+         on one line. */
       .scale__key {
         display: grid;
+        grid-row: span 2;
+        grid-template-rows: subgrid;
         font-size: 12px;
         line-height: 16px;
         color: var(--foreground-secondary);
@@ -1928,9 +1952,22 @@ export class AmlDashboardComponent {
   readonly tabIndex = computed(() => TABS.indexOf(this.store.tab()));
 
   /**
-   * Where the score stands on the gauge: which band, and how far through it,
-   * 0 to 1. Critical has no end, so it is drawn as if it were as wide as
-   * everything below it.
+   * How wide each band is drawn, in points. A band with a range is as wide
+   * as its range; Critical has no end, so it is a cap the width of the
+   * narrowest band.
+   */
+  private readonly weights = (() => {
+    const spans = this.store.bands.map((band) => (band.end === null ? null : band.end + 1 - band.start));
+    const cap = Math.min(...spans.filter((span): span is number => span !== null));
+    return spans.map((span) => span ?? cap);
+  })();
+
+  /** The same columns for the bar and the legend under it. */
+  readonly columns = this.weights.map((weight) => `minmax(0, ${weight}fr)`).join(' ');
+
+  /**
+   * Where the score stands on the gauge: which band, how far through it
+   * (0 to 1), and how far along the whole bar (0 to 1, gaps aside).
    */
   readonly position = computed(() => {
     const band = this.store.band();
@@ -1941,7 +1978,10 @@ export class AmlDashboardComponent {
       band.end === null
         ? 1
         : Math.min(1, Math.max(0, (this.store.total() - band.start) / (band.end + 1 - band.start)));
-    return { index: this.store.bands.indexOf(band), through };
+    const index = this.store.bands.indexOf(band);
+    const all = this.weights.reduce((sum, weight) => sum + weight, 0);
+    const before = this.weights.slice(0, index).reduce((sum, weight) => sum + weight, 0);
+    return { index, through, along: (before + through * this.weights[index]) / all };
   });
 
   /** How full a segment is: every band passed is full, every band ahead empty. */
