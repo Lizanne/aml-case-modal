@@ -933,24 +933,46 @@ button .mat-icon,
 .filters__range .mat-date-range-input-inner::placeholder {
   color: var(--foreground-secondary);
 }
+/* The host is a flex box (so the calendar anchors to the whole field);
+   Material's own row inside it must still take the full width, or the
+   placeholders are measured against nothing and "From" is cut. */
+.filters__range .mat-date-range-input-container {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .filters__range .mat-date-range-input-separator {
   color: var(--foreground-secondary);
+}
+/* Material hides the dash while the field is empty, which leaves "From  To"
+   reading as two loose words. Keep it: "From – To". */
+.filters__range .mat-date-range-input-separator-hidden {
+  opacity: 1;
 }
 /* The ring is drawn once, on the field, not on each of the two inputs. */
 .filters__range .mat-date-range-input-inner:focus-visible {
   outline: none !important;
 }
+/* The toggle and its button are flex boxes, and the glyph a block. As
+   inline content the glyph sat on the text baseline of a 24px line, 2px
+   below the middle of its own hover circle, and the button half a pixel
+   above the middle of the field. */
 .filters__range .mat-datepicker-toggle {
   flex: none;
+  display: flex;
+  align-items: center;
   color: var(--foreground-secondary);
 }
 .filters__range .mat-datepicker-toggle .mat-mdc-icon-button.mat-mdc-button-base {
   --mdc-icon-button-state-layer-size: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 32px;
   height: 32px;
-  padding: 6px;
+  padding: 0;
 }
 .filters__range .mat-datepicker-toggle .mat-mdc-icon-button svg {
+  display: block;
   width: 20px;
   height: 20px;
 }
@@ -963,6 +985,12 @@ button .mat-icon,
     --mdc-icon-button-state-layer-size: 44px;
     width: 44px;
     height: 44px;
-    padding: 12px;
   }
+}
+
+/* The calendar stands 4px clear of the field it opened from, above or below.
+   5px, because Material measures from inside the field's 1px border. The
+   popup only: on a phone the calendar is a centred sheet (.mat-datepicker-dialog). */
+.mat-datepicker-popup .mat-datepicker-content {
+  margin: 5px 0;
 }

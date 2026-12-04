@@ -1633,7 +1633,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         align-items: center;
         height: 36px;
         box-sizing: border-box;
-        padding: 0 1px 0 var(--lds-core-spacing-3, 12px);
+        padding: 0 1px 0 0;
         border: 1px solid var(--line-strong);
         border-radius: 4px;
         background: var(--panel);
@@ -1649,9 +1649,17 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
       .filters__range.is-invalid {
         border-color: var(--danger);
       }
+      /* Material hangs the calendar off this element, so it fills the
+         field top to bottom and from its left edge. When it was only the
+         20px line of text inside the box, the calendar opened 8px over
+         the field and 12px in from its edge. */
       .filters__range mat-date-range-input {
         flex: 1 1 auto;
         min-width: 0;
+        align-self: stretch;
+        display: flex;
+        align-items: center;
+        padding-left: var(--lds-core-spacing-3, 12px);
       }
       .filters__error {
         flex: 1 0 100%;
