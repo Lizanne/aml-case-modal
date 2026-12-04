@@ -279,6 +279,11 @@ await save.click();
 await page.waitForTimeout(400);
 check('saving closes the dialog', (await dialog.count()) === 0);
 check('the total moves to 250, which is Critical', (await total()) === 250 && (await text('aml-dashboard tfoot .sum')) === '250' && (await text('aml-dashboard .risk__band')) === 'Critical');
+check('at 250 the Critical cap is full, and the marker is on the end of the bar', await page.evaluate(() => {
+  const seg = document.querySelector('aml-dashboard .scale__seg[data-band="critical"]').getBoundingClientRect();
+  const fill = document.querySelector('aml-dashboard .scale__seg[data-band="critical"] .scale__fill').getBoundingClientRect();
+  return Math.abs(fill.width - seg.width) <= 1;
+}));
 const pep = await row('Domestic PEP').innerText();
 check('the row shows the override and its end date', /Overridden to 75 points until \d{2} \w{3} \d{4} by Liz Fernandez/.test(pep), pep);
 {
@@ -415,7 +420,7 @@ const logTotal = +/of (\d+)/.exec(await text('aml-dashboard .more'))[1];
 check('the button says how many the next press brings: ten, or what is left',
   (await page.locator('aml-dashboard .more button').innerText()).trim() === `Show ${Math.min(10, logTotal - 10)} more`, logTotal);
 check('an override in the full log carries its reason on a second line',
-  (await page.locator('aml-dashboard .tbl--audit .audit__why').count()) >= 1 && /^Reason: \S/.test(await page.locator('aml-dashboard .tbl--audit .audit__why').first().innerText()));
+  (await page.locator('aml-dashboard .tbl--audit .audit__why').count()) >= 1 && /^Reason: \S/.test((await page.locator('aml-dashboard .tbl--audit .audit__why').first().innerText()).replace(/\s+/g, ' ')));
 while (await page.locator('aml-dashboard .more button').count()) {
   await page.locator('aml-dashboard .more button').click();
   await page.waitForTimeout(150);
@@ -423,6 +428,74 @@ while (await page.locator('aml-dashboard .more button').count()) {
 check('Show more brings the rest, and then steps aside',
   (await page.locator('aml-dashboard .mat-mdc-tab-body-active tbody tr').count()) === logTotal &&
   (await page.locator('aml-dashboard .more button').count()) === 0);
+check('the reason is printed without a "Reason" prefix, which only a screen reader gets',
+  await page.locator('aml-dashboard .tbl--audit .audit__why').first().evaluate((el) => {
+    const pre = el.querySelector('.sr-only').getBoundingClientRect();
+    return el.querySelector('.sr-only').textContent === 'Reason: ' && pre.width <= 1 && pre.height <= 1;
+  }));
+{
+  const body = page.locator('aml-dashboard .mat-mdc-tab-body-active');
+  const whens = async () => (await body.locator('tbody td.when').allInnerTexts()).map((t) => Date.parse(t.replace(',', '')));
+  const sorted = (list, dir) => list.every((t, i) => i === 0 || (dir === 'desc' ? list[i - 1] >= t : list[i - 1] <= t));
+  const sortTh = body.locator('thead th').first();
+  check('the log is newest first by default, and says so', (await sortTh.getAttribute('aria-sort')) === 'descending' && sorted(await whens(), 'desc'));
+  await sortTh.getByRole('button', { name: 'When' }).click();
+  await page.waitForTimeout(150);
+  check('pressing When turns it oldest first, back at the first ten',
+    (await sortTh.getAttribute('aria-sort')) === 'ascending' && sorted(await whens(), 'asc') && (await body.locator('tbody tr').count()) === 10, await whens());
+  await sortTh.getByRole('button', { name: 'When' }).click();
+  await page.waitForTimeout(150);
+  const rows = async () => (await body.locator('tbody tr').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+  const search = async (q, from = '', to = '') => {
+    await body.getByLabel('Keyword').fill(q);
+    await body.getByLabel('From date').fill(from);
+    await body.getByLabel('To date').fill(to);
+    await body.getByRole('button', { name: 'Search' }).click();
+    await page.waitForTimeout(150);
+  };
+  await body.getByLabel('Keyword').fill('DOMESTIC pep');
+  check('typing alone does not filter: Search does', (await body.locator('tbody tr').count()) === 10);
+  await body.getByLabel('Keyword').press('Enter');
+  await page.waitForTimeout(150);
+  check('a keyword matches the event text, whatever its case',
+    (await rows()).length >= 1 && (await rows()).every((t) => /domestic pep/i.test(t)) &&
+    new RegExp(`matching “DOMESTIC pep”\\. ${logTotal} in the log\\.`).test(await text('aml-dashboard .more')), await text('aml-dashboard .more'));
+  await search('SECOND REVIEW');
+  check('and the reason', (await rows()).length >= 1 && (await rows()).every((t) => /second review/i.test(t)), await rows());
+  await search('liz fern');
+  check('and the name', (await rows()).length >= 1 && (await rows()).every((t) => /Liz Fernandez/.test(t)));
+  await search('', '18/11/2026', '18 Nov 2026');
+  check('a date range keeps whole days, both ends included, and the count says which',
+    (await rows()).length >= 1 && (await rows()).every((t) => /^18 Nov 2026/.test(t)) && /matching on 18 Nov 2026\./.test(await text('aml-dashboard .more')), await rows());
+  await body.getByLabel('From date').fill('04/12/2026');
+  await body.getByLabel('To date').fill('');
+  await body.getByLabel('Keyword').focus();
+  check('a typed date is read day first, and rewritten the way the table writes dates',
+    (await body.getByLabel('From date').inputValue()) === '04 Dec 2026', await body.getByLabel('From date').inputValue());
+  await body.getByLabel('From date').fill('31/02/2026');
+  await body.getByRole('button', { name: 'Search' }).click();
+  await page.waitForTimeout(150);
+  check('a date that does not exist is refused with a message, and nothing is searched',
+    (await body.locator('.filters__error').count()) === 1 && /matching on 18 Nov 2026\./.test(await text('aml-dashboard .more')));
+  await body.getByRole('button', { name: 'Open the calendar' }).click();
+  await page.waitForTimeout(400);
+  check('the calendar is Material\'s, starts the week on Monday and closes on Escape',
+    (await page.locator('mat-datepicker-content .mat-calendar').count()) === 1 &&
+    (await page.locator('mat-datepicker-content .mat-calendar-table-header th').first().innerText()).trim().startsWith('M'));
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  check('and it has gone', (await page.locator('mat-datepicker-content').count()) === 0);
+  await search('no such thing anywhere');
+  check('nothing matching says so, and Clear brings the log back',
+    /No events match/.test(await text('aml-dashboard .mat-mdc-tab-body-active tbody')) && /^Showing 0 of 0/.test(await text('aml-dashboard .more')));
+  await body.getByRole('button', { name: 'Clear filters' }).click();
+  await page.waitForTimeout(150);
+  check('the keyword field has no clear button of its own: Clear filters is the one way',
+    (await body.getByLabel('Keyword').getAttribute('type')) === 'text' && (await body.getByLabel('Keyword').getAttribute('enterkeyhint')) === 'search');
+  check('Clear empties the fields and goes back to ten',
+    (await body.getByLabel('Keyword').inputValue()) === '' && (await body.locator('tbody tr').count()) === 10 &&
+    (await body.getByRole('button', { name: 'Clear filters' }).count()) === 0);
+}
 check('nor does the audit log', JSON.stringify(await lines()) === '{"top":"0px","bottom":"0px","layout":"fixed"}', await lines());
 await shot('dash-audit');
 

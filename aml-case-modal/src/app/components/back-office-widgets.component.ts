@@ -617,13 +617,10 @@ import { PillComponent } from './ui-pill.component';
       .w__btn:hover {
         background: var(--page);
       }
-      /* Lock / Unlock are the compact variant in the design: 13px on 12px of
-         padding rather than 14px on 16px. */
-      .w__btn--compact {
-        padding: 0 12px;
-        font-size: 13px;
-        line-height: 16px;
-      }
+      /* Lock / Unlock were a compact variant (13px on 12px of padding) until
+         4 Dec 2026. They now take the base measures, the same as Unlock in
+         the case modal's header: one button size across the widget and the
+         modal. The class stays as a name for the pair. */
       .w__btn--primary {
         border-color: transparent;
         background: var(--primary);
@@ -776,10 +773,6 @@ import { PillComponent } from './ui-pill.component';
           margin-left: 0;
           justify-content: flex-start;
           flex-wrap: nowrap;
-        }
-        .w__btn {
-          font-size: 13px;
-          line-height: 16px;
         }
       }
     `,

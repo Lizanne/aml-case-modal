@@ -1,6 +1,9 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, HostListener, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { DateAdapter, MAT_DATE_FORMATS, MAT_DATE_LOCALE } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTabsModule } from '@angular/material/tabs';
@@ -10,6 +13,7 @@ import { AmlDashboardStore, DashboardTab, ScoreRow } from '../core/aml-dashboard
 import { ScoreParameter, RiskBand, RiskBandId } from '../core/aml-risk';
 import { CaseStore } from '../core/case-store';
 import { StampPipe } from '../core/format';
+import { UK_DATE_FORMATS, UkDateAdapter } from '../core/uk-date-adapter';
 import { WorkspaceStore } from '../core/workspace-store';
 import { PillComponent, PillTone } from './ui-pill.component';
 
@@ -28,6 +32,13 @@ const BAND_TONE: Record<RiskBandId, PillTone> = {
 const TABS: readonly DashboardTab[] = ['overview', 'archive', 'audit'];
 
 const RELATIVE = new Intl.RelativeTimeFormat('en-GB', { numeric: 'always' });
+
+/** yyyy-mm-dd in the zone the stamps are printed in, to compare with a date field. */
+const LOG_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** A picked date as yyyy-mm-dd, from its own calendar day. */
+const dayKey = (date: Date | null | undefined): string =>
+  date ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` : '';
 
 const DAY = new Intl.DateTimeFormat('en-GB', {
   day: '2-digit',
@@ -48,8 +59,13 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
 @Component({
   selector: 'aml-dashboard',
   standalone: true,
-  imports: [DecimalPipe, MatButtonModule, MatIconModule, MatMenuModule, MatTabsModule, MatTooltipModule, PillComponent, StampPipe],
+  imports: [DecimalPipe, ReactiveFormsModule, MatButtonModule, MatDatepickerModule, MatIconModule, MatMenuModule, MatTabsModule, MatTooltipModule, PillComponent, StampPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [
+    { provide: MAT_DATE_LOCALE, useValue: 'en-GB' },
+    { provide: DateAdapter, useClass: UkDateAdapter },
+    { provide: MAT_DATE_FORMATS, useValue: UK_DATE_FORMATS },
+  ],
   template: `
     <section class="ad" aria-labelledby="ad-title">
       <header class="ad__head">
@@ -134,8 +150,8 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
               full in its own strong colour, the player's band is filled as
               far as the score has got, and the bands ahead stay pale. The
               segments are as wide as their point ranges. Critical has no
-              upper limit, so it is a short cap: full once reached, with the
-              marker resting on the end of the bar.
+              upper limit, so it is a short cap that fills over its first 50
+              points: from 250 it is full, with the marker on the end.
             -->
             <div
               class="scale__track"
@@ -495,7 +511,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                       <li class="events__item">
                         <span class="events__what">{{ event.what }}</span>
                         @if (event.reason) {
-                          <span class="events__why">Reason: {{ event.reason }}</span>
+                          <span class="events__why"><span class="sr-only">Reason: </span>{{ event.reason }}</span>
                         }
                         <span class="events__meta">{{ event.who }} · {{ event.at | stamp }}</span>
                       </li>
@@ -582,6 +598,59 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         <!-- ----------------------------------------------- audit log -->
         <mat-tab label="Audit log">
           <section class="card card--tab" aria-label="Audit log">
+            <!--
+              Keyword and dates are applied together, on Search or Enter
+              (4 Dec 2026): the real log is queried, not filtered as you
+              type. The keyword is a case-insensitive "contains" over the
+              event, its reason and who did it.
+            -->
+            @if (store.log().length) {
+              <form class="filters" role="search" aria-label="Filter the audit log" (submit)="searchLog($event, q.value)">
+                <!-- A text field, not type="search": a search field grows its
+                     own × in Chrome and Safari, which emptied the keyword
+                     and left the table filtered by it. One way to clear,
+                     the button beside Search, and it clears everything. -->
+                <label class="filters__field filters__field--key">
+                  <span class="filters__label">Keyword</span>
+                  <input
+                    #q
+                    class="filters__input"
+                    type="text"
+                    enterkeyhint="search"
+                    name="q"
+                    autocomplete="off"
+                    placeholder="Any part of the event, reason or name"
+                    (input)="logDraft.set(q.value)"
+                  />
+                </label>
+                <!--
+                  Material's range picker (4 Dec 2026), not two browser date
+                  fields: one field for both ends, the same calendar in every
+                  browser, and dates written "04 Dec 2026" whatever language
+                  the agent's browser is set to.
+                -->
+                <div class="filters__field filters__field--range" role="group" aria-labelledby="ad-log-range">
+                  <span class="filters__label" id="ad-log-range">Date range</span>
+                  <span class="filters__range" [class.is-invalid]="logRange.invalid && logRange.touched">
+                    <mat-date-range-input [formGroup]="logRange" [rangePicker]="logPicker">
+                      <input matStartDate formControlName="start" placeholder="From" aria-label="From date" [attr.aria-describedby]="logRange.invalid && logRange.touched ? 'ad-log-range-error' : null" />
+                      <input matEndDate formControlName="end" placeholder="To" aria-label="To date" />
+                    </mat-date-range-input>
+                    <mat-datepicker-toggle [for]="logPicker" aria-label="Open the calendar"></mat-datepicker-toggle>
+                    <mat-date-range-picker #logPicker [touchUi]="phone()"></mat-date-range-picker>
+                  </span>
+                </div>
+                <button class="filters__go" mat-flat-button color="primary" type="submit">Search</button>
+                @if (logFiltered() || logDraft() || logRange.value.start || logRange.value.end) {
+                  <button class="text-btn filters__clear" type="button" (click)="clearLog(q)">Clear filters</button>
+                }
+                @if (logRange.invalid && logRange.touched) {
+                  <p class="filters__error" id="ad-log-range-error" role="alert">
+                    Enter dates day first, like 04 Dec 2026 or 04/12/2026, with From on or before To.
+                  </p>
+                }
+              </form>
+            }
             <div class="card__scroll">
               <table class="tbl tbl--audit">
                 <colgroup>
@@ -591,7 +660,19 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                 </colgroup>
                 <thead>
                   <tr>
-                    <th scope="col">When</th>
+                    <th scope="col" [attr.aria-sort]="logOrder() === 'desc' ? 'descending' : 'ascending'">
+                      <button
+                        class="sort"
+                        type="button"
+                        [class.is-asc]="logOrder() === 'asc'"
+                        (click)="flipLogOrder()"
+                      >
+                        When
+                        <svg class="sort__arrow" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                          <path d="M6 2v8M2.5 6.5 6 10l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                      </button>
+                    </th>
                     <th scope="col">What</th>
                     <th scope="col">Who</th>
                   </tr>
@@ -610,16 +691,26 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                     <tr class="ghost" aria-hidden="true"><td><span class="ghost__bar" style="width: 104px"></span></td><td><span class="ghost__bar" style="width: 38%"></span></td><td><span class="ghost__bar" style="width: 96px"></span></td></tr>
                     <tr class="ghost" aria-hidden="true"><td><span class="ghost__bar" style="width: 104px"></span></td><td><span class="ghost__bar" style="width: 46%"></span></td><td><span class="ghost__bar" style="width: 64px"></span></td></tr>
                   }
-                  @for (event of store.visibleLog(); track event.id) {
+                  @if (store.log().length && !matchedLog().length) {
+                    <tr class="say">
+                      <td colspan="3">
+                        <div class="say__in">
+                        <span class="empty__title">No events match</span>
+                        <span class="say__more">Try a different keyword or a wider date range.</span>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                  @for (event of shownLog(); track event.id) {
                     <tr>
                       <td class="when">{{ event.at | stamp }}</td>
-                      <td>
+                      <td class="what">
                         {{ event.what }}
                         @if (event.reason) {
-                          <span class="sub audit__why">Reason: {{ event.reason }}</span>
+                          <span class="sub audit__why"><span class="sr-only">Reason: </span>{{ event.reason }}</span>
                         }
                       </td>
-                      <td>{{ event.who }}</td>
+                      <td class="who">{{ event.who }}</td>
                     </tr>
                   }
                 </tbody>
@@ -629,8 +720,13 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
                  newest first, and the count says how far down the list is. -->
             @if (store.log().length) {
             <p class="more">
-              <span>Showing {{ store.visibleLog().length }} of {{ store.log().length }}</span>
-              @if (store.logRemaining(); as left) {
+              <span role="status">
+                Showing {{ shownLog().length }} of {{ matchedLog().length }}
+                @if (logFiltered()) {
+                  matching {{ logSummary() }}. {{ store.log().length }} in the log.
+                }
+              </span>
+              @if (logLeft(); as left) {
                 <button class="text-btn" type="button" (click)="store.showMoreLog()">
                   Show {{ left < 10 ? left : 10 }} more
                 </button>
@@ -1483,6 +1579,149 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         min-width: 560px;
       }
 
+      /* ---- audit log: filters and sort -------------------------------- */
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: var(--lds-core-spacing-3, 12px);
+        padding: var(--lds-core-spacing-4, 16px) var(--lds-core-spacing-5, 20px);
+        border-bottom: 1px solid var(--line);
+      }
+      .filters__field {
+        display: grid;
+        gap: var(--lds-core-spacing-1, 4px);
+        min-width: 0;
+      }
+      .filters__field--key {
+        flex: 1 1 240px;
+        max-width: 360px;
+      }
+      .filters__label {
+        font-size: 12px;
+        line-height: 16px;
+        font-weight: 600;
+        color: var(--foreground-secondary);
+      }
+      .filters__input {
+        width: 100%;
+        /* 36px, the app's one height for a single-line field (the dialogs'
+           days field is the same). It was 32 to match the Search button. */
+        height: 36px;
+        box-sizing: border-box;
+        padding: 0 var(--lds-core-spacing-3, 12px);
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        background: var(--panel);
+        font: inherit;
+        font-size: 14px;
+        line-height: 20px;
+        color: var(--foreground-primary);
+        font-variant-numeric: tabular-nums;
+      }
+      .filters__input::placeholder {
+        color: var(--foreground-secondary);
+      }
+      /* The range field: the same box as the keyword field, holding
+         Material's two inputs and its calendar button. The inner measures
+         are in styles.scss, where they can reach inside Material's markup. */
+      .filters__field--range {
+        flex: 0 1 280px;
+      }
+      .filters__range {
+        display: flex;
+        align-items: center;
+        height: 36px;
+        box-sizing: border-box;
+        padding: 0 1px 0 var(--lds-core-spacing-3, 12px);
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        background: var(--panel);
+        font-size: 14px;
+        line-height: 20px;
+        font-variant-numeric: tabular-nums;
+      }
+      .filters__range:has(input:focus-visible) {
+        outline: 2px solid var(--primary);
+        outline-offset: -1px;
+        border-color: var(--primary);
+      }
+      .filters__range.is-invalid {
+        border-color: var(--danger);
+      }
+      .filters__range mat-date-range-input {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .filters__error {
+        flex: 1 0 100%;
+        margin: 0;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--danger);
+      }
+      .filters__input:focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: -1px;
+        border-color: var(--primary);
+      }
+      /* Search keeps the app's 32px button and is centred on the 36px
+         fields: 2px clear below it, since the row is aligned to its foot.
+         Clear filters is centred on the same line. */
+      .filters__go {
+        margin-bottom: 2px;
+      }
+      .filters__clear {
+        align-self: flex-end;
+        height: 36px;
+      }
+      /* iOS zooms the page on focus into any field set under 16px. */
+      @media (pointer: coarse) {
+        .filters__input,
+        .filters__range {
+          font-size: 16px;
+        }
+      }
+      /* The column header that sorts. It keeps the header's own type; the
+         arrow points the way the dates run and turns when they are flipped. */
+      .sort {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: var(--lds-core-spacing-1, 4px);
+        padding: 0;
+        border: 0;
+        border-radius: 2px;
+        background: none;
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        transition: color 150ms ease-out;
+      }
+      .sort::before {
+        content: '';
+        position: absolute;
+        /* 16px of type and 14 either side: a 44px target. */
+        inset: -14px -8px;
+      }
+      .sort__arrow {
+        flex: none;
+        transition: transform 150ms ease-out;
+      }
+      .sort.is-asc .sort__arrow {
+        transform: rotate(180deg);
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .sort:hover {
+          color: var(--foreground-primary);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sort__arrow {
+          transition: none;
+        }
+      }
+
       /* The section band, as in the case modal: --background-tertiary, the
          field label's size, uppercase. It is a heading, not a row, so it
          carries no separator and does not answer to the pointer. */
@@ -1797,6 +2036,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         .empty,
         .empty--side,
         .more,
+        .filters,
         .events__item {
           padding-left: var(--lds-core-spacing-4, 16px);
           padding-right: var(--lds-core-spacing-4, 16px);
@@ -1808,6 +2048,94 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         .tbl th:last-child,
         .tbl td:last-child {
           padding-right: var(--lds-core-spacing-4, 16px);
+        }
+        /* Keyword on its own line, the two dates side by side (one above
+           the other on the narrowest phones), then Search. */
+        .filters__field--key {
+          flex-basis: 100%;
+          max-width: none;
+        }
+        .filters__field--range {
+          flex: 1 0 100%;
+        }
+        /* Search takes the last line; Clear sits beside it when it is there. */
+        .filters__go {
+          flex: 1 1 auto;
+          margin-bottom: 0;
+        }
+        .filters__input,
+        .filters__range,
+        .filters__clear {
+          height: 48px;
+        }
+        .filters__input,
+        .filters__range {
+          font-size: 16px;
+        }
+        /**
+         * The audit log on a phone: one block per event, not a 560px table
+         * scrolled sideways with Who off the edge. The event and its reason
+         * lead; who did it and when sit on a quiet line underneath. The
+         * header keeps only When, because that is the sort button.
+         */
+        .tbl--audit {
+          display: block;
+          min-width: 0;
+        }
+        .tbl--audit colgroup {
+          display: none;
+        }
+        .tbl--audit thead,
+        .tbl--audit tbody {
+          display: block;
+        }
+        .tbl--audit thead tr {
+          display: block;
+          padding: var(--lds-core-spacing-3, 12px) var(--lds-core-spacing-4, 16px);
+          border-bottom: 1px solid var(--line);
+        }
+        .tbl--audit thead th:not(:first-child) {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+        .tbl--audit tbody tr:not(.say) {
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr);
+          gap: 4px;
+          padding: var(--lds-core-spacing-3, 12px) var(--lds-core-spacing-4, 16px);
+        }
+        .tbl--audit tbody tr:not(.say):not(:first-child) {
+          border-top: 1px solid var(--line);
+        }
+        .tbl--audit thead th,
+        .tbl--audit tbody tr:not(.say) > td {
+          display: block;
+          padding: 0 !important;
+          border: 0 !important;
+        }
+        .tbl--audit tbody tr:not(.say) > td:nth-child(2) {
+          grid-row: 1;
+          grid-column: 1 / -1;
+        }
+        .tbl--audit tbody tr:not(.say) > td:nth-child(1),
+        .tbl--audit tbody tr:not(.say) > td:nth-child(3) {
+          grid-row: 2;
+          font-size: 12px;
+          line-height: 16px;
+          color: var(--foreground-secondary);
+        }
+        .tbl--audit tbody tr:not(.say) > td:nth-child(3) {
+          grid-column: 1;
+        }
+        .tbl--audit tbody tr:not(.say) > td:nth-child(1) {
+          grid-column: 2;
+        }
+        /* "Liz Fernandez · 04 Dec 2026, 11:17": the dot the other lines use. */
+        .tbl--audit tbody tr:not(.say):not(.ghost) > td:nth-child(1)::before {
+          content: '· ';
         }
         .tbl--score {
           display: block;
@@ -1954,7 +2282,8 @@ export class AmlDashboardComponent {
   /**
    * How wide each band is drawn, in points. A band with a range is as wide
    * as its range; Critical has no end, so it is a cap the width of the
-   * narrowest band.
+   * narrowest band (50 points), and fills over those 50: 200 is the start
+   * of the cap and 250 or more is full (4 Dec 2026).
    */
   private readonly weights = (() => {
     const spans = this.store.bands.map((band) => (band.end === null ? null : band.end + 1 - band.start));
@@ -1971,14 +2300,11 @@ export class AmlDashboardComponent {
    */
   readonly position = computed(() => {
     const band = this.store.band();
-    // A band with no upper limit has no "how far through": it is full. It
-    // used to be measured against twice its start, so 900 points and 2,000
-    // both pinned the marker to the end and read as a maximum reached.
-    const through =
-      band.end === null
-        ? 1
-        : Math.min(1, Math.max(0, (this.store.total() - band.start) / (band.end + 1 - band.start)));
+    // A band with no upper limit is measured against its cap: the first 50
+    // points of Critical move the marker, and past that it rests on the end.
     const index = this.store.bands.indexOf(band);
+    const span = band.end === null ? this.weights[index] : band.end + 1 - band.start;
+    const through = Math.min(1, Math.max(0, (this.store.total() - band.start) / span));
     const all = this.weights.reduce((sum, weight) => sum + weight, 0);
     const before = this.weights.slice(0, index).reduce((sum, weight) => sum + weight, 0);
     return { index, through, along: (before + through * this.weights[index]) / all };
@@ -1988,6 +2314,80 @@ export class AmlDashboardComponent {
   fill(index: number): number {
     const at = this.position();
     return index < at.index ? 1 : index === at.index ? at.through : 0;
+  }
+
+  /* ---- audit log: order and filters ---------------------------------- */
+
+  /** Newest first unless the When header is pressed. */
+  readonly logOrder = signal<'desc' | 'asc'>('desc');
+  /** What Search last applied. Dates are yyyy-mm-dd. */
+  readonly logQuery = signal({ q: '', from: '', to: '' });
+  readonly logFiltered = computed(() => {
+    const query = this.logQuery();
+    return !!(query.q || query.from || query.to);
+  });
+  /** What is typed in the keyword field and not yet searched: Clear answers to it too. */
+  readonly logDraft = signal('');
+  /** The range picker's two ends. Applied, like the keyword, on Search. */
+  readonly logRange = new FormGroup({
+    start: new FormControl<Date | null>(null),
+    end: new FormControl<Date | null>(null),
+  });
+  /** The applied filter in words, printed beside the count so the fields and the table cannot disagree unseen. */
+  readonly logSummary = computed(() => {
+    const { q, from, to } = this.logQuery();
+    const day = (key: string) => DAY.format(new Date(`${key}T12:00:00Z`));
+    const dates = from && to ? (from === to ? `on ${day(from)}` : `${day(from)} to ${day(to)}`) : from ? `from ${day(from)}` : to ? `up to ${day(to)}` : '';
+    return [q ? `“${q}”` : '', dates].filter(Boolean).join(', ');
+  });
+  /** A phone gets the calendar as a centred sheet, not a popup under the field. */
+  readonly phone = signal(typeof matchMedia === 'function' && matchMedia('(max-width: 719.98px)').matches);
+
+  /**
+   * The log after the keyword and the dates, in the chosen order. The keyword
+   * is a case-insensitive "contains" over the event, its reason and who did
+   * it; the dates are whole days in the zone the stamps are printed in.
+   */
+  readonly matchedLog = computed(() => {
+    const { q, from, to } = this.logQuery();
+    const needle = q.toLowerCase();
+    const rows = this.store
+      .log()
+      .filter((event) => {
+        if (needle && ![event.what, event.reason ?? '', event.who].some((text) => text.toLowerCase().includes(needle))) {
+          return false;
+        }
+        if (!from && !to) return true;
+        const day = LOG_DAY.format(new Date(event.at));
+        return (!from || day >= from) && (!to || day <= to);
+      })
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    return this.logOrder() === 'desc' ? rows : rows.reverse();
+  });
+  readonly shownLog = computed(() => this.matchedLog().slice(0, this.store.logShown()));
+  readonly logLeft = computed(() => Math.max(0, this.matchedLog().length - this.store.logShown()));
+
+  searchLog(event: Event, q: string): void {
+    event.preventDefault();
+    // Unreadable dates are said, not searched around.
+    this.logRange.markAllAsTouched();
+    if (this.logRange.invalid) return;
+    const { start, end } = this.logRange.value;
+    this.logQuery.set({ q: q.trim(), from: dayKey(start), to: dayKey(end) });
+    this.store.logShown.set(AmlDashboardStore.PAGE);
+  }
+
+  clearLog(keyword: HTMLInputElement): void {
+    keyword.value = '';
+    this.logDraft.set('');
+    this.logRange.reset();
+    this.logQuery.set({ q: '', from: '', to: '' });
+    this.store.logShown.set(AmlDashboardStore.PAGE);
+  }
+
+  flipLogOrder(): void {
+    this.logOrder.update((order) => (order === 'desc' ? 'asc' : 'desc'));
+    this.store.logShown.set(AmlDashboardStore.PAGE);
   }
 
   readonly scaleLabel = computed(

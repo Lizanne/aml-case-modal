@@ -863,7 +863,6 @@ button .mat-icon,
  * ------------------------------------------------------------------------ */
 @media (max-width: 719.98px) {
   .mdc-button.mat-mdc-button-base:not(.open-case):not(.cases__refresh):not(.ad__refresh):not(workflow-panel .stream *):not(.head__main *),
-  .w__btn,
   .add-btn:not(workflow-panel .stream *):not(.head__main *),
   .toast__undo {
     height: 48px !important;
@@ -873,8 +872,6 @@ button .mat-icon,
     line-height: 24px !important;
   }
   .mdc-button.mat-mdc-button-base:not(.open-case):not(.cases__refresh):not(.ad__refresh):not(workflow-panel .stream *):not(.head__main *) .mat-icon,
-  .w__btn .mat-icon,
-  .w__btn svg,
   .add-btn:not(workflow-panel .stream *):not(.head__main *) .mat-icon {
     flex: none;
     width: 20px !important;
@@ -892,15 +889,22 @@ button .mat-icon,
    * They are excluded above by :not(), so they keep their own desktop
    * measures rather than a second copy of them here. What they still owe a
    * thumb is the target: 44px, drawn outside the 32px box.
+   *
+   * The back-office widgets joined them on 4 Dec 2026 (Liz): at 48px the
+   * widget's Unlock and Open case looked huge beside the same two actions
+   * in the case modal's header. A widget button is now the modal's button
+   * at every width: 32px, 14px text, a 16px icon.
    */
   workflow-panel .stream .mdc-button.mat-mdc-button-base,
   workflow-panel .stream .add-btn,
-  .head__main .mdc-button.mat-mdc-button-base {
+  .head__main .mdc-button.mat-mdc-button-base,
+  .w__btn {
     position: relative;
   }
   workflow-panel .stream .mdc-button.mat-mdc-button-base::before,
   workflow-panel .stream .add-btn::before,
-  .head__main .mdc-button.mat-mdc-button-base::before {
+  .head__main .mdc-button.mat-mdc-button-base::before,
+  .w__btn::before {
     content: '';
     position: absolute;
     inset: -6px 0;
@@ -914,5 +918,51 @@ button .mat-icon,
     content: '';
     position: absolute;
     inset: -6px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * The audit log's date range (aml-dashboard .filters__range): Material's
+ * range input and calendar button inside our own 32px field. These reach
+ * into Material's markup, which a component's scoped styles cannot.
+ * ------------------------------------------------------------------------ */
+.filters__range .mat-date-range-input-inner {
+  font: inherit;
+  color: var(--foreground-primary);
+}
+.filters__range .mat-date-range-input-inner::placeholder {
+  color: var(--foreground-secondary);
+}
+.filters__range .mat-date-range-input-separator {
+  color: var(--foreground-secondary);
+}
+/* The ring is drawn once, on the field, not on each of the two inputs. */
+.filters__range .mat-date-range-input-inner:focus-visible {
+  outline: none !important;
+}
+.filters__range .mat-datepicker-toggle {
+  flex: none;
+  color: var(--foreground-secondary);
+}
+.filters__range .mat-datepicker-toggle .mat-mdc-icon-button.mat-mdc-button-base {
+  --mdc-icon-button-state-layer-size: 32px;
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+}
+.filters__range .mat-datepicker-toggle .mat-mdc-icon-button svg {
+  width: 20px;
+  height: 20px;
+}
+.filters__range .mat-datepicker-toggle .mat-mdc-button-touch-target {
+  width: 44px;
+  height: 44px;
+}
+@media (max-width: 719.98px) {
+  .filters__range .mat-datepicker-toggle .mat-mdc-icon-button.mat-mdc-button-base {
+    --mdc-icon-button-state-layer-size: 44px;
+    width: 44px;
+    height: 44px;
+    padding: 12px;
   }
 }
