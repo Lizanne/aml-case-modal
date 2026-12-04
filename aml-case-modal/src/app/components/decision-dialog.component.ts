@@ -79,7 +79,7 @@ import { DialogShellComponent } from './dialog-shell.component';
         box-sizing: border-box;
         padding: 10px 12px;
         border: 1px solid var(--line-strong);
-        border-radius: 8px;
+        border-radius: 4px;
         font: inherit;
         font-size: 14px;
         color: var(--foreground-primary);

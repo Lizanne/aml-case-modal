@@ -411,7 +411,7 @@ const END = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', y
         box-sizing: border-box;
         padding: 0 4px 0 12px;
         border: 1px solid var(--line-strong);
-        border-radius: 8px;
+        border-radius: 4px;
         background: var(--panel);
         font: inherit;
         font-size: 14px;
@@ -459,7 +459,7 @@ const END = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', y
         box-sizing: border-box;
         padding: 10px 12px;
         border: 1px solid var(--line-strong);
-        border-radius: 8px;
+        border-radius: 4px;
         font: inherit;
         font-size: 14px;
         line-height: 20px;

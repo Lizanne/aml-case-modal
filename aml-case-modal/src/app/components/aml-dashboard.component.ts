@@ -1611,7 +1611,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         box-sizing: border-box;
         padding: 0 var(--lds-core-spacing-3, 12px);
         border: 1px solid var(--line-strong);
-        border-radius: 8px;
+        border-radius: 4px;
         background: var(--panel);
         font: inherit;
         font-size: 14px;
@@ -1635,7 +1635,7 @@ const DAY = new Intl.DateTimeFormat('en-GB', {
         box-sizing: border-box;
         padding: 0 1px 0 var(--lds-core-spacing-3, 12px);
         border: 1px solid var(--line-strong);
-        border-radius: 8px;
+        border-radius: 4px;
         background: var(--panel);
         font-size: 14px;
         line-height: 20px;
